@@ -1,6 +1,6 @@
-# REST API（规划，M4）
+# REST API（已实现，M4）
 
-状态：**规划中**。当前版本的可执行接口是 CLI；REST API 将在 M4 实现。
+状态：**已实现**。桌面应用启动后默认监听 `127.0.0.1:17321`；token 在设置页查看/复制。
 
 ## 基础
 
@@ -143,19 +143,9 @@ HTTP 状态：
 
 `apiPort` / `apiToken` 修改需要重启 API 或重新生成 token。
 
-### `POST /api/v1/desktop/move`（高级，默认关闭）
+### `POST /api/v1/desktop/move`（规划，M6）
 
-```json
-{
-  "moves": [{ "name": "图标 A", "x": 100, "y": 200 }],
-  "dryRun": true,
-  "confirm": false
-}
-```
-
-- 需要设置 `advancedTools: true`
-- 真正执行需要 `confirm: true`
-- 用于模型/脚本做图标排列、画板原型
+尚未实现。计划用于模型/脚本按名称移动图标到指定屏幕坐标，需要 `advancedTools: true` + `confirm: true`。
 
 ## 示例
 
@@ -175,6 +165,20 @@ curl.exe -s -X POST -H "Authorization: Bearer $token" -H "Content-Type: applicat
   -d '{"dryRun":true}' `
   "$base/api/v1/layouts/扩展布局/apply"
 ```
+
+## 冒烟
+
+```powershell
+npm run smoke:api -- --target <安装目录>
+```
+
+检查：
+
+- `/health` 200
+- 无 token 的 `/api/v1/status` 401
+- 带 token 的 `/api/v1/status` 200，`backend: win32`
+- `/api/v1/layouts` 200
+- `/openapi.json` 200
 
 ## 安全
 

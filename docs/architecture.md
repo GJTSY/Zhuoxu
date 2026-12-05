@@ -86,7 +86,9 @@ core/
 - `displayWatcher.ts`：screen 事件、去抖、等待 Explorer 稳定、自动切换
 - `logger.ts`：写入 `%APPDATA%\Zhuoxu\logs\app.log`
 - `demo.ts`：仅 mock 后端时生成示例布局
-- `opencode.ts`：MCP 配置片段/使用指南（M4 写入）
+- `api/server.ts`：Hono 本地 REST API、Bearer token、限流、OpenAPI
+- `api/openapi.ts`：OpenAPI 3.1 文档
+- `opencode.ts`：CLI shim + OpenCode `opencode.jsonc` 写入（jsonc-parser + 备份）
 
 ### `src/preload`
 
@@ -107,8 +109,9 @@ core/
 ### `src/cli`
 
 - `index.ts`：`status`/`list`/`capture`/`apply`/`undo`/`legacy-import`/`mcp`
-- 真实 apply/undo 需要 `--yes`
-- MCP server 在 M4 实现
+- `backend.ts`：CLI/MCP 共用的后端选择
+- `mcp.ts`：MCP stdio server，注册 `zhuoxu_*` 工具
+- 真实 apply/undo 需要 `--yes`；MCP apply 需要 `confirm: true`
 
 ### `native/Zhuoxu.Win32`
 
@@ -204,6 +207,33 @@ targetViewY = targetScreenY - currentViewRect.top
 5. 广播布局/状态变化，托盘通知
 6. 托盘可暂停自动切换
 
+## 本地接口
+
+### REST API
+
+- `src/main/api/server.ts`，Hono + `@hono/node-server`
+- 只监听 `127.0.0.1`，默认端口 17321；冲突时尝试后续 9 个端口
+- `/health`、`/openapi.json` 无需 token
+- `/api/v1/*` 需要 `Authorization: Bearer <settings.apiToken>`
+- 拒绝带 `Origin` 的请求，120 次/分钟限流
+- 路由只做参数校验，业务调用 `core`
+- 变更后通过 `onChanged` 广播给 renderer
+
+### MCP
+
+- `src/cli/mcp.ts`，`McpServer` + `StdioServerTransport`
+- 工具：status/list/get/capture/apply/undo/rename/delete/export/import/set_auto_switch
+- `apply` 真正执行需要 `confirm: true`；`undo`/`delete` 需要 `confirm: true`
+- stdout 只走 JSON-RPC；日志走 stderr
+
+### OpenCode
+
+- 设置页「安装到 OpenCode」调用 `installOpenCode`
+- 写入 `%APPDATA%\Zhuoxu\cli\zhuoxu.cmd`
+- 用 `jsonc-parser` 只修改 `mcp.servers.zhuoxu`
+- 写前备份到 `%APPDATA%\Zhuoxu\backups\opencode`
+- shim 用 `ELECTRON_RUN_AS_NODE=1` + 安装版 exe + `resources/cli/index.cjs`
+
 ## 本地安装
 
 `scripts/install-local.mjs`：
@@ -232,5 +262,5 @@ build → build:win32 → build:cli → electron-builder --dir
 ## 后续扩展
 
 - M3：`AutoSwitchService`、`displayWatcher`、日志、启动恢复
-- M4：`src/main/api`、`src/cli/mcp.ts`、OpenCode 配置写入
+- M5：NSIS/portable、打包后冒烟、最终验收
 - M6：`desktop_move` / `desktop_arrange` / 图标动画

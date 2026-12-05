@@ -1,10 +1,7 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs'
-import { createCore } from '../core'
-import type { DesktopBackend } from '../core/platform/DesktopBackend'
-import { MockDesktopBackend } from '../core/platform/MockDesktopBackend'
-import { resolveWin32HelperPath, Win32Backend } from '../core/platform/Win32Backend'
 import { AppError, toApiError } from '../shared/errors'
+import { createCliCore } from './backend'
+import { runMcpServer } from './mcp'
 import type { ApplyOptions, ApplyPlan, ApplyResult, LayoutProfile } from '../shared/types'
 
 interface ParsedArgs {
@@ -121,17 +118,11 @@ async function main(): Promise<void> {
     return
   }
   if (parsed.command === 'mcp') {
-    console.error('MCP server 将在 M4 实现。当前版本请使用 CLI 或 GUI。')
+    await runMcpServer({ dataDir: parsed.dataDir })
     return
   }
 
-  const helperPath = resolveWin32HelperPath()
-  const backend: DesktopBackend =
-    helperPath && existsSync(helperPath) ? new Win32Backend(helperPath) : new MockDesktopBackend()
-  const core = await createCore({
-    dataDir: parsed.dataDir,
-    backend
-  })
+  const core = await createCliCore(parsed.dataDir)
 
   try {
     switch (parsed.command) {

@@ -24,6 +24,9 @@ npm run build                 # typecheck + electron-vite build
 npm run build:cli             # 打包 CLI 到 resources/cli/index.cjs（本地产物）
 node scripts/install-local.mjs --target <安装目录>   # --dir 构建 + 镜像 + 可选启动
 node scripts/smoke-installed.mjs --target <安装目录> # 启动安装版 + CDP 校验
+npm run smoke:api -- --target <安装目录>             # 安装版 REST API 冒烟
+npm run smoke:mcp                                    # 开发版 MCP 冒烟
+npm run smoke:mcp -- --shim <shim>                   # 安装版 CLI shim MCP 冒烟
 npm run dist                  # 本地安装包/便携版，输出 release/，不进 Git
 ```
 
@@ -116,9 +119,12 @@ core → shared + Node 内置
 
 - 统一响应：`{ ok: true, data }` 或 `{ ok: false, error: { code, message, hint? } }`
 - IPC：main 包 `IpcResult`，preload 解包并抛错
-- REST：`127.0.0.1` + Bearer token + 拒绝浏览器 Origin + 简单限流
-- MCP：工具返回 JSON 文本；破坏性操作要求 `confirm`
+- REST：`src/main/api/server.ts`，`127.0.0.1` + Bearer token + 拒绝浏览器 Origin + 120 次/分钟限流
+- REST token：`settings.json` 的 `apiToken`；首次启动必须持久化（SettingsStore 已修复）
+- MCP：`src/cli/mcp.ts`，工具返回 JSON 文本；`apply`/`undo`/`delete` 要求 `confirm: true`
 - CLI：读取命令支持 `--json`；`apply`/`undo` 需要 `--yes`
+- OpenCode：`src/main/opencode.ts` 写 shim + `opencode.jsonc`（jsonc-parser + 备份）
+- 不把代理地址写死到项目；本机代理由环境/用户配置提供
 
 ## 构建产物
 

@@ -21,7 +21,12 @@ export interface ZhuoxuApi {
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   openDataDir(): Promise<void>
-  installMcp(): Promise<{ path: string; snippet: string }>
+  installMcp(): Promise<{
+    path: string
+    shimPath: string
+    configPath: string
+    snippet: string
+  }>
   captureLegacy(): Promise<LayoutProfile | null>
   onLayoutsChanged(callback: () => void): () => void
   onStatusChanged(callback: () => void): () => void

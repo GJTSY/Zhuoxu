@@ -39,10 +39,16 @@
     "mcp": "tsx src/cli/index.ts mcp",
     "install:local": "node scripts/install-local.mjs",
     "smoke:installed": "node scripts/smoke-installed.mjs",
+    "smoke:api": "node scripts/smoke-api.mjs",
+    "smoke:mcp": "node scripts/smoke-mcp.mjs",
     "dist": "npm run build && npm run build:win32 && npm run build:cli && electron-builder",
     "dist:dir": "npm run build && npm run build:win32 && npm run build:cli && electron-builder --dir"
   },
   "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "hono": "^4.13.23",
+    "jsonc-parser": "^3.3.1",
     "lucide-react": "^0.468.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

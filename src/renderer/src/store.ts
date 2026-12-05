@@ -42,7 +42,12 @@ interface AppState {
   toggleAutoSwitch: (id: string, enabled: boolean) => Promise<void>
   saveSettings: (patch: Partial<AppSettings>) => Promise<void>
   captureLegacy: () => Promise<void>
-  installMcp: () => Promise<{ path: string; snippet: string } | null>
+  installMcp: () => Promise<{
+    path: string
+    shimPath: string
+    configPath: string
+    snippet: string
+  } | null>
 }
 
 function messageOf(error: unknown): string {
@@ -273,7 +278,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     try {
       const result = await api().installMcp()
       await navigator.clipboard.writeText(result.snippet).catch(() => undefined)
-      set({ toast: { message: 'MCP 配置已复制到剪贴板', type: 'success' } })
+      set({
+        toast: {
+          message: `已注册到 OpenCode：${result.configPath}`,
+          type: 'success'
+        }
+      })
       return result
     } catch (error) {
       set({ toast: { message: messageOf(error), type: 'error' } })

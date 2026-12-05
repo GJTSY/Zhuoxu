@@ -228,6 +228,7 @@ export function SettingsDialog(): ReactNode {
   const [backupCount, setBackupCount] = useState('20')
   const [mcpSnippet, setMcpSnippet] = useState('')
   const [mcpPath, setMcpPath] = useState('')
+  const [mcpConfigPath, setMcpConfigPath] = useState('')
 
   useEffect(() => {
     if (!settings) return
@@ -246,7 +247,8 @@ export function SettingsDialog(): ReactNode {
     const result = await installMcp()
     if (result) {
       setMcpSnippet(result.snippet)
-      setMcpPath(result.path)
+      setMcpPath(result.shimPath)
+      setMcpConfigPath(result.configPath)
     }
   }
 
@@ -303,7 +305,7 @@ export function SettingsDialog(): ReactNode {
         <div className="mb-3 flex items-center gap-2">
           <Terminal className="h-4 w-4 text-blue-300" />
           <span className="text-xs font-medium text-slate-200">本地 REST API</span>
-          <Badge tone="warning">M4</Badge>
+          <Badge tone="success">已实现</Badge>
         </div>
         <div className="grid grid-cols-[120px_1fr] gap-3">
           <Field label="端口">
@@ -349,25 +351,28 @@ export function SettingsDialog(): ReactNode {
         <div className="mb-2 flex items-center gap-2">
           <Bot className="h-4 w-4 text-emerald-300" />
           <span className="text-xs font-medium text-slate-200">OpenCode MCP</span>
-          <Badge tone="warning">M4</Badge>
+          <Badge tone="success">可安装</Badge>
         </div>
         <p className="text-[11px] leading-5 text-slate-500">
-          生成 MCP 配置并复制到剪贴板；OpenCode 可以通过 <span className="mono">zhuoxu_*</span> 工具直接操作布局。
+          写入 OpenCode 配置并生成 CLI shim；OpenCode 可以通过 <span className="mono">zhuoxu_*</span> 工具直接操作布局。
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <Button variant="secondary" onClick={() => void generateMcp()}>
             <Terminal className="h-3.5 w-3.5" />
-            生成 MCP 配置
+            安装到 OpenCode
           </Button>
           {mcpSnippet ? (
             <Button variant="ghost" onClick={() => void copy(mcpSnippet, 'MCP 配置已复制')}>
               <Copy className="h-3.5 w-3.5" />
-              复制
+              复制配置
             </Button>
           ) : null}
         </div>
         {mcpPath ? (
-          <div className="mono mt-2 truncate text-[10px] text-slate-500">{mcpPath}</div>
+          <div className="mono mt-2 truncate text-[10px] text-slate-500">shim: {mcpPath}</div>
+        ) : null}
+        {mcpConfigPath ? (
+          <div className="mono mt-1 truncate text-[10px] text-slate-500">config: {mcpConfigPath}</div>
         ) : null}
         {mcpSnippet ? (
           <pre className="mono mt-2 max-h-40 overflow-auto rounded-lg border border-white/5 bg-black/30 p-2 text-[10px] leading-5 text-slate-400">

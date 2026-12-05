@@ -13,7 +13,8 @@ import type { AppSettings, ApplyOptions, CaptureInput, IpcResult } from '../shar
 import { seedDemoLayouts } from './demo'
 import { DisplayWatcher } from './displayWatcher'
 import { createLogger, type Logger } from './logger'
-import { buildMcpSnippet, getCliShimPath } from './opencode'
+import { installOpenCode } from './opencode'
+import { startApiServer, type ApiServer } from './api/server'
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
 const startHidden = process.argv.includes('--hidden')
@@ -26,6 +27,7 @@ let core: AppCore | null = null
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let displayWatcher: DisplayWatcher | null = null
+let apiServer: ApiServer | null = null
 let logger: Logger | null = null
 let isQuitting = false
 let closeToTray = true
@@ -192,6 +194,30 @@ async function wrap<T>(fn: () => Promise<T> | T): Promise<IpcResult<T>> {
   }
 }
 
+async function restartApi(): Promise<void> {
+  if (apiServer) {
+    await apiServer.close().catch(() => undefined)
+    apiServer = null
+  }
+  const current = getCore()
+  const settings = await current.settings.get()
+  if (!settings.apiEnabled) {
+    logger?.('[api] disabled')
+    return
+  }
+  try {
+    apiServer = await startApiServer(current, {
+      port: settings.apiPort,
+      token: settings.apiToken,
+      onChanged: broadcastLayoutsChanged,
+      log: logger ?? undefined
+    })
+    broadcastStatusChanged()
+  } catch (error) {
+    logger?.(`[api] failed: ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
 function registerIpc(): void {
   ipcMain.handle(IPC.statusGet, () => wrap(() => getCore().service.status()))
   ipcMain.handle(IPC.layoutsList, () => wrap(() => getCore().service.list()))
@@ -231,6 +257,9 @@ function registerIpc(): void {
     const settings = await getCore().settings.update(patch)
     closeToTray = settings.closeToTray
     logger?.(`[settings] ${Object.keys(patch).join(',')}`)
+    if (patch.apiEnabled !== undefined || patch.apiPort !== undefined) {
+      void restartApi()
+    }
     broadcastStatusChanged()
     void refreshTrayMenu()
     return settings
@@ -239,10 +268,17 @@ function registerIpc(): void {
     const error = await shell.openPath(getCore().paths.dataDir)
     if (error) throw new AppError('INTERNAL_ERROR', error, 500)
   }))
-  ipcMain.handle(IPC.installMcp, () => wrap(() => ({
-    path: getCliShimPath(),
-    snippet: buildMcpSnippet()
-  })))
+  ipcMain.handle(IPC.installMcp, () => wrap(async () => {
+    const result = await installOpenCode({
+      appExe: process.execPath,
+      resourcesDir: app.isPackaged
+        ? process.resourcesPath
+        : join(app.getAppPath(), 'resources'),
+      appDataDir: getCore().paths.dataDir
+    })
+    logger?.(`[opencode] mcp config ${result.configPath}`)
+    return result
+  }))
   ipcMain.handle(IPC.captureLegacy, () => wrap(() => getCore().service.captureLegacy()))
 }
 
@@ -286,6 +322,7 @@ async function bootstrap(): Promise<void> {
     createWindow()
     createTray()
     displayWatcher.start()
+    await restartApi()
     screen.on('display-added', () => broadcastStatusChanged())
     screen.on('display-removed', () => broadcastStatusChanged())
     screen.on('display-metrics-changed', () => broadcastStatusChanged())
@@ -305,6 +342,8 @@ if (!gotLock) {
     isQuitting = true
     displayWatcher?.dispose()
     logger?.('[app] quitting')
+    void apiServer?.close()
+    apiServer = null
     void core?.backend.dispose()
   })
   app.on('window-all-closed', () => {

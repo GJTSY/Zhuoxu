@@ -90,8 +90,8 @@ function StatusBar(): ReactNode {
       <span>{iconCount} 个图标</span>
       <span>{monitorCount} 台显示器</span>
       <span className="text-slate-700">|</span>
-      <span>API {settings?.apiEnabled ? 'M4' : '关闭'}</span>
-      <span>MCP M4</span>
+      <span>API {settings?.apiEnabled ? '已启用' : '关闭'}</span>
+      <span>MCP 可安装</span>
       <span className="ml-auto">v{status?.appVersion ?? '0.1.0'}</span>
       <span className="mono">{status?.helperVersion ?? '—'}</span>
     </footer>

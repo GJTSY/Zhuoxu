@@ -5,7 +5,7 @@
 已验证：
 
 - `npm run typecheck` 通过
-- `npm test`：4 个测试文件、16 个测试通过（含自动切换 4 个）
+- `npm test`：6 个测试文件、25 个测试通过（含自动切换 4 个、REST API 7 个、设置持久化 2 个）
 - `npm run build` 通过
 - `npm run start` 能启动 Electron，preload 正常
 - C# helper `--self-test` 读取真实桌面成功：
@@ -20,6 +20,17 @@
   - 157 个图标
   - 布局「扩展布局」可见
   - helper 版本 0.1.0
+- REST API 冒烟通过：
+  - `/health` 200
+  - 无 token `/api/v1/status` 401
+  - 带 token `/api/v1/status` 200，`backend: win32`
+  - `/api/v1/layouts` 200
+  - `/openapi.json` 200
+- MCP 冒烟通过：
+  - `initialize` 返回 `zhuoxu`
+  - 11 个 `zhuoxu_*` 工具
+  - `zhuoxu_status` 返回 `backend: win32`、`iconCount: 157`
+  - 安装版 CLI shim 也能完成同样握手
 
 ## 静态检查
 
@@ -65,6 +76,24 @@ node scripts/smoke-installed.mjs --target <安装目录>
 
 > 本地 `--dir` 构建使用 `electronDist: node_modules/electron/dist`，
 > 并关闭 `signAndEditExecutable`，避免重复下载 Electron/winCodeSign。
+
+## REST API 冒烟
+
+```powershell
+npm run smoke:api -- --target <安装目录>
+```
+
+检查 health、401、status、layouts、openapi。脚本只发 GET，不移动图标。
+
+## MCP 冒烟
+
+```powershell
+npm run build:cli
+npm run smoke:mcp
+npm run smoke:mcp -- --shim "$env:APPDATA\Zhuoxu\cli\zhuoxu.cmd"
+```
+
+检查 `initialize`、`tools/list`、`zhuoxu_status`；安装版 shim 使用 Electron 的 Node 模式运行打包后的 CLI。
 
 ## Win32 helper 自测（只读）
 
@@ -150,6 +179,15 @@ node resources\cli\index.cjs status --json
 ```
 
 检查图标数量、拓扑和布局是否保持。
+
+## OpenCode 安装验收
+
+1. 设置页点击「安装到 OpenCode」
+2. 检查 `~/.config/opencode/opencode.jsonc` 中同时存在 `writ` 和 `zhuoxu`
+3. 检查 `%APPDATA%\Zhuoxu\backups\opencode\` 有配置备份
+4. 重启 OpenCode/重新加载会话
+5. 要求模型调用 `zhuoxu_status`，应返回当前双屏和图标数量
+6. 不要自动真实 apply；先让模型 dry-run
 
 ## 失败路径
 

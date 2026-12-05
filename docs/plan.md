@@ -1,6 +1,6 @@
 # 桌序实施计划
 
-状态：M0/M1/M2 已完成，M3 自动切换核心已实现；M4/M5 待实现。
+状态：M0–M4 已完成；M5 打包与最终验收待完成。
 更新时间：2026-12-05。
 
 ## 1. 里程碑目标
@@ -58,6 +58,10 @@
 | C# helper 能否在 Electron 外运行 | `dotnet publish` + `--self-test` | 成功读取 157 图标、2 屏、75×98 间距 | 采用独立 helper | 高 |
 | Electron 应用能否启动 | `npm run start` + CDP 截图 | 主窗口、preload、Win32 后端正常 | 骨架可用 | 高 |
 | `LVM_GETITEMSPACING` 常量 | 实测 | +3 实际是 `LVM_SETIMAGELIST`，会清空图标 image list；正确值是 +51 | 已修复，写入 AGENTS.md | 高 |
+| 本地安装版 | `electron-builder --dir` + CDP | `Zhuoxu.exe` 打开，Win32 后端、157 图标、布局可见 | 安装脚本可用 | 高 |
+| REST API | `smoke-api.mjs` | health/401/status/layouts/openapi 全部通过 | M4 REST 可用 | 高 |
+| MCP | `smoke-mcp.mjs` + shim | 11 个工具，`zhuoxu_status` 返回 win32/157 | M4 MCP 可用 | 高 |
+| 设置持久化 | 单测 | 首次启动写入 `settings.json`，API token 稳定 | 修复 token 每次变化 | 高 |
 
 ## 4. 架构
 
@@ -223,16 +227,23 @@ HistoryService.latest()
 - pending journal 启动恢复
 - 真实双屏下确认不会误移动
 
-### M4 — REST / CLI / MCP / OpenCode
+### M4 — REST / CLI / MCP / OpenCode（完成）
 
-- Hono + `@hono/node-server` + `@hono/zod-openapi`
-- Bearer token、127.0.0.1、拒绝 Origin、限流
-- `/api/v1/status`、`/layouts`、`capture`、`apply`、`undo`、`history`、`auto-switch`
-- MCP stdio server：`zhuoxu_*` 工具
+已完成：
+
+- Hono + `@hono/node-server` 本地 API
+- Bearer token、127.0.0.1、拒绝 Origin、120 次/分钟限流
+- `/health`、`/openapi.json`、`/api/v1/status`、`/layouts`、`capture`、`apply`、`undo`、`history`、`auto-switch`、`settings`
+- MCP stdio server：`zhuoxu_status/list/get/capture/apply/undo/rename/delete/export/import/set_auto_switch`
 - CLI shim：`%APPDATA%\Zhuoxu\cli\zhuoxu.cmd`
-- OpenCode `opencode.jsonc` 一键写入（`jsonc-parser` + 备份）
-- 可选 OpenCode 使用指南技能
-- 验收：curl、CLI、MCP handshake、OpenCode 实际调用
+- OpenCode `opencode.jsonc` 一键写入（`jsonc-parser` + 备份 + JSONC 校验）
+- `settings.json` 首次启动持久化，API token 不再每次重启变化
+- API 测试 7 个、MCP/CLI 冒烟通过
+
+待后续：
+
+- OpenCode 使用指南技能自动安装（代码已准备，UI 未接入）
+- `zhuoxu_desktop_move` 高级工具（M6）
 
 ### M5 — 打包与最终验收
 

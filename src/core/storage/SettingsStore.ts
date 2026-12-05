@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from '../../shared/constants'
 import { SettingsFileSchema } from '../../shared/schemas'
 import type { AppSettings } from '../../shared/types'
 import type { CorePaths } from '../paths'
-import { atomicWriteJson, ensureDir, quarantineCorruptFile, readJsonFile } from '../fs/atomic'
+import { atomicWriteJson, ensureDir, pathExists, quarantineCorruptFile, readJsonFile } from '../fs/atomic'
 import { withLock } from '../fs/lock'
 
 export class SettingsStore {
@@ -14,13 +14,18 @@ export class SettingsStore {
 
   async load(): Promise<AppSettings> {
     await ensureDir(this.paths.dataDir)
+    const existed = await pathExists(this.paths.settingsFile)
+    let needsPersist = !existed
     try {
       const file = await readJsonFile(this.paths.settingsFile, SettingsFileSchema, {
         schemaVersion: 1 as const,
         settings: DEFAULT_SETTINGS
       })
       const settings = { ...DEFAULT_SETTINGS, ...file.settings }
-      if (!settings.apiToken) settings.apiToken = randomBytes(24).toString('base64url')
+      if (!settings.apiToken) {
+        settings.apiToken = randomBytes(24).toString('base64url')
+        needsPersist = true
+      }
       this.settings = settings
     } catch (error) {
       if (!(error instanceof AppError) || error.code !== 'STORAGE_ERROR') throw error
@@ -30,12 +35,16 @@ export class SettingsStore {
         apiToken: randomBytes(24).toString('base64url')
       }
       await this.persist(this.settings)
+      needsPersist = false
     }
     if (!this.settings) {
       this.settings = {
         ...DEFAULT_SETTINGS,
         apiToken: randomBytes(24).toString('base64url')
       }
+      needsPersist = true
+    }
+    if (needsPersist) {
       await this.persist(this.settings)
     }
     return this.settings

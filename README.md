@@ -8,7 +8,7 @@
 
 ## 项目状态
 
-当前是可运行的 **M0/M1/M2 骨架，M3 自动切换核心已实现**：
+当前是可运行的 **M0–M4 核心版本，M5 打包待完成**：
 
 - ✅ Electron + React + TypeScript + Tailwind 桌面壳
 - ✅ C# .NET 8 Win32 helper，已能读取真实桌面：157 个图标、双屏、物理坐标
@@ -17,7 +17,10 @@
 - ✅ 命令行：`status` / `list` / `capture` / `apply` / `undo` / `legacy-import`
 - ✅ 本地安装版脚本：`install-local` + `smoke-installed`
 - ✅ 自动切换核心：screen 事件、拓扑 hash 匹配、托盘暂停、启动修复（默认关闭）
-- 🚧 真实双屏自动切换验收、REST API、MCP、OpenCode 注册、NSIS 安装包仍在路线图中
+- ✅ REST API：127.0.0.1 + Bearer token + OpenAPI
+- ✅ MCP：`zhuoxu_*` 工具，OpenCode 一键安装
+- ✅ 本地 REST/MCP 冒烟通过
+- 🚧 真实双屏自动切换验收、NSIS 安装包仍在路线图中
 
 > 桌序只读取桌面图标的**显示名称和屏幕坐标**，不读取任何桌面文件内容，不上传数据。
 
@@ -29,7 +32,7 @@
 - **应用预览**：应用前 dry-run，显示将移动/缺失/已就位数量
 - **撤销与备份**：应用前保存撤销快照、`IconLayouts` 注册表备份
 - **旧版迁移**：导入 DesktopIconKeeper 的 `external-only-lvm.txt`
-- **本地接口**：CLI、REST API、MCP 共用 `src/core`（REST/MCP 为 M4）
+- **本地接口**：CLI、REST API、MCP 共用 `src/core`
 - **中文优先**：UI、文档和 CLI 输出以中文为主
 
 ## 技术栈
@@ -198,12 +201,24 @@ npm run cli -- legacy-import
 
 不会读取文件内容，不会上传数据，不需要管理员权限。
 
-## 接口路线图
+## 接口
 
-- **REST API**：`127.0.0.1` + Bearer token + OpenAPI，见 `docs/api.md`
+- **REST API**：`127.0.0.1:17321` + Bearer token + OpenAPI，见 `docs/api.md`
+  - Token 在设置页查看/复制
+  - `GET /health`、`GET /openapi.json`、`GET /api/v1/status`
+  - `POST /api/v1/layouts/capture`、`POST /api/v1/layouts/:id/apply`
+  - `POST /api/v1/undo`、`DELETE /api/v1/layouts/:id` 需要 `confirm: true`
 - **MCP**：`zhuoxu_*` 工具，供 OpenCode 直接调用，见 `docs/mcp.md`
-- **CLI**：已可用，见 `docs/mcp.md` 和 `npm run cli -- --help`
-- **OpenCode**：M4 提供一键 MCP 配置写入（带备份）
+  - 设置页「安装到 OpenCode」会写入 `~/.config/opencode/opencode.jsonc` 并生成 CLI shim
+  - 安装前自动备份 OpenCode 配置
+  - 安装后重启 OpenCode 或重新加载会话
+- **CLI**：`npm run cli -- --help`，真实 apply/undo 需要 `--yes`
+- **冒烟**：
+  ```powershell
+  npm run smoke:installed -- --target <安装目录>
+  npm run smoke:api -- --target <安装目录>
+  npm run smoke:mcp
+  ```
 
 ## 已知限制
 
@@ -211,7 +226,8 @@ npm run cli -- legacy-import
 - 图标通过显示名称匹配；如果图标被重命名，应用时会被报告为缺失
 - 桌面“自动排列图标”开启时，Windows 可能覆盖手动位置
 - 安装包和 helper 未签名，SmartScreen 可能提示
-- REST/MCP/自动切换仍在实现中
+- 真实双屏自动切换、Explorer 重启、整机重启验收仍待完成
+- NSIS 安装包尚未生成；当前使用本地便携安装目录
 - 构建产物（`release/`、`resources/win32/*.exe`、`resources/cli/*.cjs`）不进入 Git
 
 ## 开发文档
