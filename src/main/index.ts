@@ -11,6 +11,8 @@ import { AppError, toApiError } from '../shared/errors'
 import { APP_ID, IPC } from '../shared/constants'
 import type { AppSettings, ApplyOptions, CaptureInput, IpcResult } from '../shared/types'
 import { seedDemoLayouts } from './demo'
+import { DisplayWatcher } from './displayWatcher'
+import { createLogger, type Logger } from './logger'
 import { buildMcpSnippet, getCliShimPath } from './opencode'
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
@@ -23,6 +25,8 @@ app.setPath('userData', join(app.getPath('appData'), 'Zhuoxu'))
 let core: AppCore | null = null
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
+let displayWatcher: DisplayWatcher | null = null
+let logger: Logger | null = null
 let isQuitting = false
 let closeToTray = true
 
@@ -138,18 +142,46 @@ async function captureQuick(): Promise<void> {
   }
 }
 
-function createTray(): void {
-  tray = new Tray(loadTrayIcon())
-  tray.setToolTip('桌序 — 桌面图标布局管理器')
-
+async function refreshTrayMenu(): Promise<void> {
+  if (!tray) return
+  const settings = await getCore().settings.get()
   const template: MenuItemConstructorOptions[] = [
     { label: '打开桌序', click: showWindow },
     { label: '抓取当前布局', click: () => void captureQuick() },
     { type: 'separator' },
+    {
+      label: '自动切换',
+      type: 'checkbox',
+      checked: settings.autoSwitch,
+      click: (item) => {
+        void (async () => {
+          await getCore().settings.update({ autoSwitch: item.checked })
+          logger?.(`[settings] autoSwitch=${item.checked}`)
+          broadcastStatusChanged()
+          await refreshTrayMenu()
+        })()
+      }
+    },
+    {
+      label: '暂停自动切换',
+      type: 'checkbox',
+      checked: displayWatcher?.isPaused() ?? false,
+      click: (item) => {
+        displayWatcher?.pause(item.checked)
+        void refreshTrayMenu()
+      }
+    },
+    { type: 'separator' },
     { label: '退出桌序', click: () => { isQuitting = true; app.quit() } }
   ]
   tray.setContextMenu(Menu.buildFromTemplate(template))
+}
+
+function createTray(): void {
+  tray = new Tray(loadTrayIcon())
+  tray.setToolTip('桌序 — 桌面图标布局管理器')
   tray.on('double-click', showWindow)
+  void refreshTrayMenu()
 }
 
 async function wrap<T>(fn: () => Promise<T> | T): Promise<IpcResult<T>> {
@@ -198,7 +230,9 @@ function registerIpc(): void {
   ipcMain.handle(IPC.settingsUpdate, (_event, patch: Partial<AppSettings>) => wrap(async () => {
     const settings = await getCore().settings.update(patch)
     closeToTray = settings.closeToTray
+    logger?.(`[settings] ${Object.keys(patch).join(',')}`)
     broadcastStatusChanged()
+    void refreshTrayMenu()
     return settings
   }))
   ipcMain.handle(IPC.openDataDir, () => wrap(async () => {
@@ -230,13 +264,28 @@ async function bootstrap(): Promise<void> {
       backend: createBackend()
     })
     closeToTray = (await core.settings.get()).closeToTray
+    logger = createLogger(core.paths.logsDir)
+    logger(`[app] started backend=${core.backend.kind}`)
     if (!app.isPackaged && core.backend.kind === 'mock') {
       await seedDemoLayouts(core)
     }
+    displayWatcher = new DisplayWatcher(
+      core,
+      logger,
+      broadcastLayoutsChanged,
+      (title, body) => {
+        try {
+          new Notification({ title, body }).show()
+        } catch {
+          // notifications are optional
+        }
+      }
+    )
     registerIpc()
     Menu.setApplicationMenu(null)
     createWindow()
     createTray()
+    displayWatcher.start()
     screen.on('display-added', () => broadcastStatusChanged())
     screen.on('display-removed', () => broadcastStatusChanged())
     screen.on('display-metrics-changed', () => broadcastStatusChanged())
@@ -254,6 +303,8 @@ if (!gotLock) {
   app.on('activate', showWindow)
   app.on('before-quit', () => {
     isQuitting = true
+    displayWatcher?.dispose()
+    logger?.('[app] quitting')
     void core?.backend.dispose()
   })
   app.on('window-all-closed', () => {

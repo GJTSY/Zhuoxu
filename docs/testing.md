@@ -5,7 +5,7 @@
 已验证：
 
 - `npm run typecheck` 通过
-- `npm test`：3 个测试文件、12 个测试通过
+- `npm test`：4 个测试文件、16 个测试通过（含自动切换 4 个）
 - `npm run build` 通过
 - `npm run start` 能启动 Electron，preload 正常
 - C# helper `--self-test` 读取真实桌面成功：
@@ -14,6 +14,12 @@
   - 虚拟屏 5120×1677
   - 间距 75×98
   - 自动排列关闭、对齐网格开启
+- 本地安装版已通过 CDP 冒烟：
+  - 窗口标题「桌序」
+  - `Win32 后端`
+  - 157 个图标
+  - 布局「扩展布局」可见
+  - helper 版本 0.1.0
 
 ## 静态检查
 
@@ -36,6 +42,29 @@ npm test
 - `TopologyService`：hash 稳定性、单屏/扩展分类
 - `LayoutStore`：CRUD、名称冲突、重命名/删除、`schemaVersion`
 - `legacyImport`：旧版快照解析、缺失文件错误
+
+## 本地安装版冒烟
+
+```powershell
+node scripts/install-local.mjs --target <安装目录> --skip-build --no-launch
+node scripts/smoke-installed.mjs --target <安装目录>
+```
+
+通过标准：
+
+- 目标目录有 `Zhuoxu.exe`
+- 有 `resources/win32/Zhuoxu.Win32.exe`
+- 有 `resources/cli/index.cjs`
+- 有 `resources/icon.png`
+- CDP 返回 `ok: true`
+- `backend: win32`
+- `items > 0`
+- `layouts > 0`
+- UI 文本包含「Win32 后端」和已有布局名
+- 截图保存成功
+
+> 本地 `--dir` 构建使用 `electronDist: node_modules/electron/dist`，
+> 并关闭 `signAndEditExecutable`，避免重复下载 Electron/winCodeSign。
 
 ## Win32 helper 自测（只读）
 
@@ -98,14 +127,17 @@ node resources\cli\index.cjs apply "测试布局" --dry-run --json
 
 ## 双屏模式验收
 
-1. 抓取“仅第二屏”布局
-2. 抓取“扩展”布局
-3. 开启自动切换（M3）
+1. 抓取“仅第二屏”布局，开启该布局的「用于自动切换」
+2. 抓取“扩展”布局，开启该布局的「用于自动切换」
+3. 打开顶层「自动切换」
 4. 来回切换模式
 5. 检查：
    - 内屏图标数 0
    - 外接屏图标数 157
    - 布局与抓取时一致
+   - `%APPDATA%\Zhuoxu\logs\app.log` 有 `[auto] applied` 记录
+   - 托盘「暂停自动切换」有效
+6. 设置页开启「启动时校正布局」，重启后检查一次
 
 ## Explorer 重启
 

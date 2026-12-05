@@ -122,6 +122,7 @@ export interface ApplyResult {
   applied: number
   skipped: number
   failed: number
+  verified: number
   saveViewState: boolean
   undoId: string
   durationMs: number
@@ -185,4 +186,5 @@ export interface ApplyOptions {
   dryRun?: boolean
   allowMissing?: boolean
   missingMonitorPolicy?: 'skip' | 'primary'
+  source?: 'manual' | 'auto'
 }

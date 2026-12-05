@@ -40,6 +40,13 @@ const api: ZhuoxuApi = {
     return () => {
       ipcRenderer.removeListener(IPC.eventLayoutsChanged, listener)
     }
+  },
+  onStatusChanged: (callback: () => void) => {
+    const listener = (): void => callback()
+    ipcRenderer.on(IPC.eventStatusChanged, listener)
+    return () => {
+      ipcRenderer.removeListener(IPC.eventStatusChanged, listener)
+    }
   }
 }
 

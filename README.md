@@ -8,14 +8,16 @@
 
 ## 项目状态
 
-当前是可运行的 **M0/M1 骨架**：
+当前是可运行的 **M0/M1/M2 骨架，M3 自动切换核心已实现**：
 
 - ✅ Electron + React + TypeScript + Tailwind 桌面壳
 - ✅ C# .NET 8 Win32 helper，已能读取真实桌面：157 个图标、双屏、物理坐标
 - ✅ 布局抓取、布局列表、布局预览、应用计划（dry-run）、撤销记录
 - ✅ Win32 后端与 mock 后端可切换
 - ✅ 命令行：`status` / `list` / `capture` / `apply` / `undo` / `legacy-import`
-- 🚧 自动切换、REST API、MCP、OpenCode 注册、打包发布仍在路线图中
+- ✅ 本地安装版脚本：`install-local` + `smoke-installed`
+- ✅ 自动切换核心：screen 事件、拓扑 hash 匹配、托盘暂停、启动修复（默认关闭）
+- 🚧 真实双屏自动切换验收、REST API、MCP、OpenCode 注册、NSIS 安装包仍在路线图中
 
 > 桌序只读取桌面图标的**显示名称和屏幕坐标**，不读取任何桌面文件内容，不上传数据。
 
@@ -107,6 +109,23 @@ npm test
 npm run build
 ```
 
+### 本地安装版（推荐开发时使用）
+
+```powershell
+node scripts/install-local.mjs --target <安装目录>
+node scripts/smoke-installed.mjs --target <安装目录>
+```
+
+安装脚本会：
+
+- 构建 main/preload/renderer、helper、CLI
+- 用 `electron-builder --dir` 生成 `release/win-unpacked`
+- 镜像到目标目录（用户数据仍在 `%APPDATA%\Zhuoxu`）
+- 校验 `Zhuoxu.exe`、helper、CLI、图标资源
+- 可选启动安装版
+
+本地 `--dir` 构建复用 `node_modules/electron/dist`，并关闭 exe 签名/图标编辑，避免下载 winCodeSign。
+
 ### 本地打包（不上传构建包）
 
 ```powershell
@@ -114,6 +133,15 @@ npm run dist
 ```
 
 构建产物在 `release/`，已加入 `.gitignore`；仓库只包含源码。
+
+### 自动切换
+
+- 顶层「自动切换」开关默认关闭
+- 每个布局有独立的「用于自动切换」开关
+- 只有拓扑 hash 完全匹配时才自动应用
+- 托盘菜单可以开关自动切换、暂停自动切换
+- 设置页可开启「启动时校正布局」
+- 真实双屏切换/整机重启验收仍待完成
 
 ## 使用
 

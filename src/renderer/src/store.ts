@@ -97,11 +97,16 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   refresh: async () => {
     try {
-      const [status, layouts] = await Promise.all([api().getStatus(), api().listLayouts()])
+      const [status, layouts, settings] = await Promise.all([
+        api().getStatus(),
+        api().listLayouts(),
+        api().getSettings()
+      ])
       const selectedId = get().selectedId
       set({
         status,
         layouts,
+        settings,
         selectedId: selectedId && layouts.some((layout) => layout.id === selectedId)
           ? selectedId
           : layouts[0]?.id ?? null
@@ -156,16 +161,23 @@ export const useAppStore = create<AppState>((set, get) => ({
       const result = await api().applyLayout(id)
       await get().refresh()
       const applied = 'applied' in result ? result.applied : 0
+      const failed = 'failed' in result ? result.failed : 0
+      const saved = 'saveViewState' in result ? result.saveViewState : false
+      const warning = failed > 0 || !saved
       set({
         busy: false,
         applyOpen: false,
         applyPlan: null,
         applyLayoutId: null,
         toast: {
-          message: applied > 0
-            ? `已应用布局，移动 ${applied} 个图标`
-            : '布局已经就位，无需移动',
-          type: 'success'
+          message: failed > 0
+            ? `已移动 ${applied} 个图标，${failed} 个未生效`
+            : !saved
+              ? `已移动 ${applied} 个图标，但视图状态未保存`
+              : applied > 0
+                ? `已应用布局，移动 ${applied} 个图标`
+                : '布局已经就位，无需移动',
+          type: warning ? 'error' : 'success'
         }
       })
     } catch (error) {

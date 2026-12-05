@@ -24,4 +24,5 @@ export interface ZhuoxuApi {
   installMcp(): Promise<{ path: string; snippet: string }>
   captureLegacy(): Promise<LayoutProfile | null>
   onLayoutsChanged(callback: () => void): () => void
+  onStatusChanged(callback: () => void): () => void
 }

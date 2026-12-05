@@ -71,6 +71,7 @@ core/
 ├─ services/TopologyService.ts   拓扑 hash / 分类 / 坐标换算
 ├─ services/LayoutFactory.ts     从快照构建 LayoutProfile
 ├─ services/ApplyPlanner.ts      纯函数：生成 ApplyPlan
+├─ services/AutoSwitchService.ts 拓扑匹配 + 自动应用 + 启动修复
 ├─ services/HistoryService.ts    撤销快照
 ├─ services/LayoutService.ts     抓取/应用/撤销/状态编排
 ├─ platform/DesktopBackend.ts    后端接口
@@ -82,6 +83,8 @@ core/
 ### `src/main`
 
 - `index.ts`：应用生命周期、窗口、托盘、IPC、后端选择
+- `displayWatcher.ts`：screen 事件、去抖、等待 Explorer 稳定、自动切换
+- `logger.ts`：写入 `%APPDATA%\Zhuoxu\logs\app.log`
 - `demo.ts`：仅 mock 后端时生成示例布局
 - `opencode.ts`：MCP 配置片段/使用指南（M4 写入）
 
@@ -181,10 +184,37 @@ targetViewY = targetScreenY - currentViewRect.top
 2. `planApply` 计算 moves/missing/warnings
 3. dry-run 返回 UI
 4. 用户确认
-5. `HistoryService.create` 保存撤销快照
-6. `backend.backupRegistry` 备份 `IconLayouts`
-7. `backend.applyPositions` 批量移动 + 校验 + `SaveViewState`
-8. 返回 `ApplyResult`，UI 刷新
+5. `desktop.lock` 串行化
+6. `HistoryService.create` 保存撤销快照
+7. `backend.backupRegistry` 备份 `IconLayouts`
+8. `backend.applyPositions` 批量移动 + 校验 + `SaveViewState`
+9. 再次 `getState` 校验位置，返回 `ApplyResult`
+10. UI 刷新
+
+## 自动切换流程
+
+1. Electron `screen` 事件触发 `DisplayWatcher`
+2. 1.8s 去抖
+3. 轮询 `getState`，等待拓扑 hash + 图标数稳定
+4. `AutoSwitchService.runOnce()`：
+   - 顶层 `autoSwitch` 关闭 → 跳过（启动修复可 `force`）
+   - 找 `autoSwitch=true` 且拓扑 hash 完全匹配的布局
+   - `planApply` 无移动 → 跳过
+   - `LayoutService.apply(source='auto')`，保存撤销点
+5. 广播布局/状态变化，托盘通知
+6. 托盘可暂停自动切换
+
+## 本地安装
+
+`scripts/install-local.mjs`：
+
+```text
+build → build:win32 → build:cli → electron-builder --dir
+→ 停止 Zhuoxu.exe → 镜像 release/win-unpacked 到目标目录
+→ 校验 exe/helper/CLI/icon → 写 marker → 可选启动
+```
+
+`scripts/smoke-installed.mjs` 通过 CDP 启动安装版，检查窗口、后端、图标数、布局和截图。
 
 ## 失败路径
 

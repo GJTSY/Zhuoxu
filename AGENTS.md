@@ -22,6 +22,8 @@ npm run typecheck             # 主进程 + 渲染进程类型检查
 npm test                      # Vitest
 npm run build                 # typecheck + electron-vite build
 npm run build:cli             # 打包 CLI 到 resources/cli/index.cjs（本地产物）
+node scripts/install-local.mjs --target <安装目录>   # --dir 构建 + 镜像 + 可选启动
+node scripts/smoke-installed.mjs --target <安装目录> # 启动安装版 + CDP 校验
 npm run dist                  # 本地安装包/便携版，输出 release/，不进 Git
 ```
 
@@ -85,6 +87,13 @@ core → shared + Node 内置
 4. **不要用 `git add -A`**；构建产物和本地元数据绝对不能进仓库。
 5. **真实 `apply` 会移动用户图标。**
    开发/测试时只用 `getState`、`capture`、`dry-run`；真实 apply 必须由用户点击确认。
+6. **本地 `--dir` 打包不要重新下载 Electron/winCodeSign。**
+   `electron-builder.yml` 使用 `electronDist: node_modules/electron/dist`，
+   本地构建设置 `win.signAndEditExecutable: false`。安装包阶段再恢复图标/签名。
+7. **自动切换默认关闭。**
+   `AutoSwitchService` 只匹配拓扑 hash 完全相同且布局 `autoSwitch=true` 的布局；
+   `DisplayWatcher` 去抖并等待 Explorer 稳定；托盘可暂停；启动修复使用 `force`。
+   真实双屏切换/重启验收前不要默认开启。
 
 ## UI 约定
 
@@ -93,6 +102,15 @@ core → shared + Node 内置
 - 应用前必须展示 dry-run 摘要和警告
 - 失败用 toast；不要用 `alert`
 - 顶部标题栏是自定义 drag region，窗口控制由 `titleBarOverlay` 提供
+
+## 自动切换
+
+- `src/core/services/AutoSwitchService.ts`：纯逻辑，`runOnce({ force })`
+- `src/main/displayWatcher.ts`：screen 事件、1.8s 去抖、等待图标数/拓扑稳定
+- `src/main/logger.ts`：写入 `%APPDATA%\Zhuoxu\logs\app.log`
+- 托盘菜单：自动切换开关、暂停自动切换
+- 设置：`autoSwitch`、`startupRepair`
+- 自动切换应用会走 `LayoutService.apply` 的 `desktop.lock`，并保存 `source: 'auto'` 撤销点
 
 ## 接口约定
 

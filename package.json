@@ -37,6 +37,8 @@
     "test:watch": "vitest",
     "cli": "tsx src/cli/index.ts",
     "mcp": "tsx src/cli/index.ts mcp",
+    "install:local": "node scripts/install-local.mjs",
+    "smoke:installed": "node scripts/smoke-installed.mjs",
     "dist": "npm run build && npm run build:win32 && npm run build:cli && electron-builder",
     "dist:dir": "npm run build && npm run build:win32 && npm run build:cli && electron-builder --dir"
   },

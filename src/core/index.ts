@@ -6,6 +6,7 @@ import { SettingsStore } from './storage/SettingsStore'
 import { LayoutStore } from './storage/LayoutStore'
 import { HistoryService } from './services/HistoryService'
 import { LayoutService } from './services/LayoutService'
+import { AutoSwitchService } from './services/AutoSwitchService'
 
 export interface CreateCoreOptions {
   dataDir?: string
@@ -18,6 +19,7 @@ export interface AppCore {
   layouts: LayoutStore
   history: HistoryService
   service: LayoutService
+  autoSwitch: AutoSwitchService
   backend: DesktopBackend
 }
 
@@ -37,13 +39,15 @@ export async function createCore(options: CreateCoreOptions = {}): Promise<AppCo
   const history = new HistoryService(paths)
   const backend = options.backend ?? new MockDesktopBackend()
   const service = new LayoutService(paths, backend, settings, layouts, history)
-  return { paths, settings, layouts, history, service, backend }
+  const autoSwitch = new AutoSwitchService(backend, layouts, service, settings)
+  return { paths, settings, layouts, history, service, autoSwitch, backend }
 }
 
 export * from './paths'
 export * from './platform/DesktopBackend'
 export * from './platform/MockDesktopBackend'
 export * from './services/ApplyPlanner'
+export * from './services/AutoSwitchService'
 export * from './services/TopologyService'
 export * from './services/LayoutService'
 export * from './services/HistoryService'

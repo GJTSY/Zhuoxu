@@ -108,11 +108,15 @@ export default function App(): ReactNode {
 
   useEffect(() => {
     void bootstrap()
-    const off = window.zhuoxu?.onLayoutsChanged(() => {
+    const offLayouts = window.zhuoxu?.onLayoutsChanged(() => {
+      void refresh()
+    })
+    const offStatus = window.zhuoxu?.onStatusChanged(() => {
       void refresh()
     })
     return () => {
-      off?.()
+      offLayouts?.()
+      offStatus?.()
     }
   }, [bootstrap, refresh])
 

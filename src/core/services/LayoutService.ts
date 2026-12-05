@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto'
 import { AppError } from '../../shared/errors'
 import type {
   AppSettings,
@@ -20,6 +19,7 @@ import type { LayoutStore } from '../storage/LayoutStore'
 import type { SettingsStore } from '../storage/SettingsStore'
 import { buildTopology } from './TopologyService'
 import { createLayoutFromSnapshot } from './LayoutFactory'
+import { withLock } from '../fs/lock'
 
 export class LayoutService {
   constructor(
@@ -101,6 +101,7 @@ export class LayoutService {
         applied: 0,
         skipped: plan.missing.length,
         failed: 0,
+        verified: plan.unchanged,
         saveViewState: false,
         undoId: '',
         durationMs: 0,
@@ -108,63 +109,101 @@ export class LayoutService {
       }
     }
 
-    const started = Date.now()
-    const undo = await this.history.create(snapshot, 'manual', layout, `应用布局：${layout.name}`)
-    try {
-      await this.backend.backupRegistry(this.paths.registryBackupsDir)
-    } catch (error) {
-      plan.warnings.push(`注册表备份失败：${error instanceof Error ? error.message : String(error)}`)
-    }
+    return withLock(this.paths.desktopLockFile, async () => {
+      const started = Date.now()
+      const source = options.source ?? 'manual'
+      const undo = await this.history.create(snapshot, source, layout, `应用布局：${layout.name}`)
+      try {
+        await this.backend.backupRegistry(this.paths.registryBackupsDir)
+      } catch (error) {
+        plan.warnings.push(`注册表备份失败：${error instanceof Error ? error.message : String(error)}`)
+      }
 
-    const result = await this.backend.applyPositions(
-      plan.moves.map((move) => ({ index: move.itemIndex, x: move.to.x, y: move.to.y })),
-      { saveViewState: true }
-    )
+      const result = await this.backend.applyPositions(
+        plan.moves.map((move) => ({ index: move.itemIndex, x: move.to.x, y: move.to.y })),
+        { saveViewState: true }
+      )
 
-    return {
-      applied: result.moved,
-      skipped: plan.missing.length,
-      failed: result.failed,
-      saveViewState: result.saveViewState,
-      undoId: undo.id,
-      durationMs: Date.now() - started,
-      plan
-    }
+      let verified = 0
+      try {
+        const after = await this.backend.getState()
+        const byIndex = new Map(after.items.map((item) => [item.index, item]))
+        for (const move of plan.moves) {
+          const item = byIndex.get(move.itemIndex)
+          if (item && Math.abs(item.x - move.to.x) <= 3 && Math.abs(item.y - move.to.y) <= 3) {
+            verified += 1
+          }
+        }
+      } catch {
+        // Verification is best-effort; the helper already verified the batch.
+      }
+      if (verified < plan.moves.length) {
+        plan.warnings.push(`位置校验：${verified}/${plan.moves.length} 个图标通过`)
+      }
+
+      return {
+        applied: result.moved,
+        skipped: plan.missing.length,
+        failed: result.failed,
+        verified,
+        saveViewState: result.saveViewState,
+        undoId: undo.id,
+        durationMs: Date.now() - started,
+        plan
+      }
+    })
   }
 
   async undo(): Promise<ApplyResult> {
-    const entry = await this.history.latest()
-    if (!entry) {
-      throw new AppError('NOT_FOUND', '没有可撤销的布局记录', 404)
-    }
-    const snapshot = await this.backend.getState()
-    const profile = this.profileFromHistory(entry, snapshot)
-    const plan = planApply(profile, snapshot, { missingMonitorPolicy: 'skip' })
-    const started = Date.now()
-    if (plan.moves.length === 0) {
+    return withLock(this.paths.desktopLockFile, async () => {
+      const entry = await this.history.latest()
+      if (!entry) {
+        throw new AppError('NOT_FOUND', '没有可撤销的布局记录', 404)
+      }
+      const snapshot = await this.backend.getState()
+      const profile = this.profileFromHistory(entry, snapshot)
+      const plan = planApply(profile, snapshot, { missingMonitorPolicy: 'skip' })
+      const started = Date.now()
+      if (plan.moves.length === 0) {
+        return {
+          applied: 0,
+          skipped: plan.missing.length,
+          failed: 0,
+          verified: plan.unchanged,
+          saveViewState: false,
+          undoId: entry.id,
+          durationMs: 0,
+          plan
+        }
+      }
+      const result = await this.backend.applyPositions(
+        plan.moves.map((move) => ({ index: move.itemIndex, x: move.to.x, y: move.to.y })),
+        { saveViewState: true }
+      )
+      let verified = 0
+      try {
+        const after = await this.backend.getState()
+        const byIndex = new Map(after.items.map((item) => [item.index, item]))
+        for (const move of plan.moves) {
+          const item = byIndex.get(move.itemIndex)
+          if (item && Math.abs(item.x - move.to.x) <= 3 && Math.abs(item.y - move.to.y) <= 3) {
+            verified += 1
+          }
+        }
+      } catch {
+        // best-effort
+      }
       return {
-        applied: 0,
+        applied: result.moved,
         skipped: plan.missing.length,
-        failed: 0,
-        saveViewState: false,
+        failed: result.failed,
+        verified,
+        saveViewState: result.saveViewState,
         undoId: entry.id,
-        durationMs: 0,
+        durationMs: Date.now() - started,
         plan
       }
-    }
-    const result = await this.backend.applyPositions(
-      plan.moves.map((move) => ({ index: move.itemIndex, x: move.to.x, y: move.to.y })),
-      { saveViewState: true }
-    )
-    return {
-      applied: result.moved,
-      skipped: plan.missing.length,
-      failed: result.failed,
-      saveViewState: result.saveViewState,
-      undoId: entry.id,
-      durationMs: Date.now() - started,
-      plan
-    }
+    })
   }
 
   async captureLegacy(): Promise<LayoutProfile | null> {
