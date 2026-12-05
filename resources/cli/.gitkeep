@@ -1,0 +1,4 @@
+This directory receives the bundled CLI (`index.cjs`).
+
+Run `npm run build:cli` to generate it.
+The bundle is a local build artifact and is ignored by Git.

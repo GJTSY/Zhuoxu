@@ -1,0 +1,206 @@
+# 架构
+
+## 分层
+
+```text
+┌──────────────────────────────────────────────┐
+│ Renderer (React)                             │
+│ 布局列表 / 预览 / 抓取 / 应用 / 设置          │
+└──────────────────┬───────────────────────────┘
+                   │ window.zhuoxu.*
+┌──────────────────▼───────────────────────────┐
+│ Preload                                      │
+│ 只封装 ipcRenderer，解包 IpcResult            │
+└──────────────────┬───────────────────────────┘
+                   │ IPC channels
+┌──────────────────▼───────────────────────────┐
+│ Electron main                                │
+│ 窗口 / 托盘 / IPC / 后端选择 / 显示事件        │
+└──────────────────┬───────────────────────────┘
+                   │ 直接 import
+┌──────────────────▼───────────────────────────┐
+│ core（纯 Node/TS）                            │
+│ 布局 / 规划 / 拓扑 / 历史 / 设置 / 文件安全    │
+└──────────────────┬───────────────────────────┘
+                   │ JSON-RPC over stdio
+┌──────────────────▼───────────────────────────┐
+│ Zhuoxu.Win32（C# .NET 8）                     │
+│ ListView / COM / Registry / 显示器             │
+└──────────────────────────────────────────────┘
+```
+
+CLI 与 MCP 直接 import `core`，不需要 Electron。
+
+## 依赖规则
+
+允许：
+
+- `main` → `core`、`shared`
+- `preload` → `shared`
+- `renderer` → `shared`（仅类型/常量）
+- `cli` → `core`、`shared`
+- `core` → `shared`、Node 内置、纯 JS 库
+
+禁止：
+
+- `core` → `electron` / `react` / DOM
+- `renderer` → `core` / `fs` / `path` / `child_process`
+- `preload` → `core` / 业务逻辑
+- 在 IPC/API/MCP 适配器里复制业务规则
+- 在 main 里直接解析布局 JSON 或拼 Win32 调用
+
+## 模块
+
+### `src/shared`
+
+- `types.ts`：领域类型
+- `schemas.ts`：Zod schema
+- `errors.ts`：`AppError` / `toApiError`
+- `constants.ts`：应用名、IPC 通道、默认设置
+- `ipc.ts`：`ZhuoxuApi` typed contract
+
+### `src/core`
+
+```text
+core/
+├─ paths.ts                      数据目录/文件路径
+├─ fs/atomic.ts                  原子写、备份、Zod 读取、隔离损坏文件
+├─ fs/lock.ts                    跨进程文件锁
+├─ storage/LayoutStore.ts        布局 CRUD
+├─ storage/SettingsStore.ts      设置 + API token
+├─ services/TopologyService.ts   拓扑 hash / 分类 / 坐标换算
+├─ services/LayoutFactory.ts     从快照构建 LayoutProfile
+├─ services/ApplyPlanner.ts      纯函数：生成 ApplyPlan
+├─ services/HistoryService.ts    撤销快照
+├─ services/LayoutService.ts     抓取/应用/撤销/状态编排
+├─ platform/DesktopBackend.ts    后端接口
+├─ platform/MockDesktopBackend.ts 演示/测试后端
+├─ platform/Win32Backend.ts      helper 客户端
+└─ platform/legacyImport.ts      旧版快照导入
+```
+
+### `src/main`
+
+- `index.ts`：应用生命周期、窗口、托盘、IPC、后端选择
+- `demo.ts`：仅 mock 后端时生成示例布局
+- `opencode.ts`：MCP 配置片段/使用指南（M4 写入）
+
+### `src/preload`
+
+- `index.ts`：`contextBridge` + `IpcResult` 解包
+- `index.d.ts`：`window.zhuoxu` 类型
+
+### `src/renderer`
+
+- `App.tsx`：整体布局
+- `store.ts`：Zustand 状态与动作
+- `components/TopBar.tsx`：标题栏、拓扑、自动切换
+- `components/Sidebar.tsx`：布局列表/搜索/抓取
+- `components/Preview.tsx`：显示器 + 图标点阵
+- `components/LayoutDetails.tsx`：详情、应用、撤销、重命名、删除
+- `components/Dialogs.tsx`：抓取/应用 dry-run/设置
+- `components/Toast.tsx`
+
+### `src/cli`
+
+- `index.ts`：`status`/`list`/`capture`/`apply`/`undo`/`legacy-import`/`mcp`
+- 真实 apply/undo 需要 `--yes`
+- MCP server 在 M4 实现
+
+### `native/Zhuoxu.Win32`
+
+- `Program.cs`：DPI、UTF-8、`--serve`/`--self-test`/`--version`
+- `DesktopSession.cs`：ListView/显示器/注册表
+- `ComInterop.cs`：`IShellWindows`/`IShellBrowser`/`IShellView`
+- `NativeMethods.cs`：P/Invoke/struct/constants
+- `Models.cs`：DTO/JSON options
+
+## 坐标模型
+
+桌面 ListView 覆盖整个虚拟屏。以双屏为例：
+
+```text
+virtualRect: (-2560, 0) .. (2560, 1677)
+viewRect:    (-2560, 0) .. (2560, 1677)
+DISPLAY1:    (-2560, 77) 2560×1600  (150%)
+DISPLAY6:    (0, 0)      2560×1440  (100%, 主屏)
+```
+
+对图标：
+
+```text
+screenX = item.x + viewRect.left
+screenY = item.y + viewRect.top
+
+localX = screenX - monitor.rect.left
+localY = screenY - monitor.rect.top
+```
+
+应用时：
+
+```text
+targetScreenX = targetMonitor.rect.left + icon.localX
+targetScreenY = targetMonitor.rect.top + icon.localY
+
+targetViewX = targetScreenX - currentViewRect.left
+targetViewY = targetScreenY - currentViewRect.top
+```
+
+这样：
+
+- 同一拓扑可以直接用 `screenX/screenY`
+- 外部屏 → 扩展模式时，按设备名映射，图标仍在外部屏
+- 负坐标、不同 DPI 都能正确处理
+
+## 数据目录
+
+```text
+%APPDATA%\Zhuoxu\
+├─ settings.json          schemaVersion + AppSettings
+├─ layouts.json           schemaVersion + LayoutProfile[]
+├─ history\               <timestamp>-<uuid>.json
+├─ backups\
+│  ├─ layouts\            layouts.json 历史备份
+│  └─ registry\           IconLayouts-*.bin / *.reg
+├─ logs\
+└─ cli\                   zhuoxu.cmd（M4）
+```
+
+## 文件安全
+
+- 所有写入走 `atomicWriteJson`
+- 覆盖前复制到 `backups/`，保留数量可配置
+- `layouts.lock` / `desktop.lock` 跨进程串行化
+- 读取用 Zod `safeParse`；损坏文件隔离为 `.corrupt-<timestamp>`
+- 删除布局只删除应用记录，不删除桌面文件
+- 不读取桌面文件内容
+
+## 应用流程
+
+1. `backend.getState()` 读取当前桌面
+2. `planApply` 计算 moves/missing/warnings
+3. dry-run 返回 UI
+4. 用户确认
+5. `HistoryService.create` 保存撤销快照
+6. `backend.backupRegistry` 备份 `IconLayouts`
+7. `backend.applyPositions` 批量移动 + 校验 + `SaveViewState`
+8. 返回 `ApplyResult`，UI 刷新
+
+## 失败路径
+
+| 失败 | 行为 |
+|---|---|
+| helper 不存在 | 回退 mock，状态栏显示“演示后端” |
+| helper 崩溃 | pending 请求失败，下次调用重启 |
+| Explorer 重启 | helper 重试找 ListView 10s |
+| `SaveViewState` 失败 | 位置已移动，返回 warning，允许撤销 |
+| 部分图标缺失 | 跳过并报告 missing |
+| 显示器缺失 | `skip` 或放到主屏（可配置） |
+| 文件损坏 | 隔离 `.corrupt-*`，重建空数据 |
+| 并发 apply | `BUSY`，提示稍后重试 |
+
+## 后续扩展
+
+- M3：`AutoSwitchService`、`displayWatcher`、日志、启动恢复
+- M4：`src/main/api`、`src/cli/mcp.ts`、OpenCode 配置写入
+- M6：`desktop_move` / `desktop_arrange` / 图标动画

@@ -1,0 +1,263 @@
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, Notification, screen, shell, Tray } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { MenuItemConstructorOptions, NativeImage } from 'electron'
+import { createCore, type AppCore } from '../core'
+import type { DesktopBackend } from '../core/platform/DesktopBackend'
+import { MockDesktopBackend } from '../core/platform/MockDesktopBackend'
+import { Win32Backend } from '../core/platform/Win32Backend'
+import { AppError, toApiError } from '../shared/errors'
+import { APP_ID, IPC } from '../shared/constants'
+import type { AppSettings, ApplyOptions, CaptureInput, IpcResult } from '../shared/types'
+import { seedDemoLayouts } from './demo'
+import { buildMcpSnippet, getCliShimPath } from './opencode'
+
+const dirname = fileURLToPath(new URL('.', import.meta.url))
+const startHidden = process.argv.includes('--hidden')
+
+app.setName('Zhuoxu')
+app.setAppUserModelId(APP_ID)
+app.setPath('userData', join(app.getPath('appData'), 'Zhuoxu'))
+
+let core: AppCore | null = null
+let mainWindow: BrowserWindow | null = null
+let tray: Tray | null = null
+let isQuitting = false
+let closeToTray = true
+
+function getCore(): AppCore {
+  if (!core) throw new AppError('INTERNAL_ERROR', '桌序核心尚未初始化', 500)
+  return core
+}
+
+function loadTrayIcon(): NativeImage {
+  const iconPath = app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'resources', 'icon.png')
+  const image = nativeImage.createFromPath(iconPath)
+  if (!image.isEmpty()) return image
+  return nativeImage.createFromDataURL(
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z1ZkAAAAASUVORK5CYII='
+  )
+}
+
+function broadcast(channel: string): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(channel)
+  }
+}
+
+function broadcastLayoutsChanged(): void {
+  broadcast(IPC.eventLayoutsChanged)
+  broadcast(IPC.eventStatusChanged)
+}
+
+function broadcastStatusChanged(): void {
+  broadcast(IPC.eventStatusChanged)
+}
+
+function showWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow()
+    return
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore()
+  mainWindow.show()
+  mainWindow.focus()
+}
+
+function createWindow(): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    showWindow()
+    return
+  }
+
+  mainWindow = new BrowserWindow({
+    width: 1180,
+    height: 760,
+    minWidth: 980,
+    minHeight: 640,
+    show: false,
+    backgroundColor: '#0b0f17',
+    title: '桌序',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#0b0f17',
+      symbolColor: '#cbd5e1',
+      height: 40
+    },
+    webPreferences: {
+      preload: join(dirname, '../preload/index.mjs'),
+      sandbox: false,
+      contextIsolation: true
+    }
+  })
+
+  mainWindow.on('ready-to-show', () => {
+    if (!startHidden) mainWindow?.show()
+  })
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && closeToTray) {
+      event.preventDefault()
+      mainWindow?.hide()
+    }
+  })
+
+  mainWindow.on('closed', () => {
+    mainWindow = null
+  })
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    void shell.openExternal(url)
+    return { action: 'deny' }
+  })
+
+  const devUrl = process.env.ELECTRON_RENDERER_URL
+  if (devUrl) {
+    void mainWindow.loadURL(devUrl)
+  } else {
+    void mainWindow.loadFile(join(dirname, '../renderer/index.html'))
+  }
+}
+
+async function captureQuick(): Promise<void> {
+  try {
+    const current = getCore()
+    const name = `快速抓取 ${new Date().toLocaleString('zh-CN')}`
+    await current.service.capture({ name })
+    broadcastLayoutsChanged()
+    try {
+      new Notification({ title: '桌序', body: `已抓取布局：${name}` }).show()
+    } catch {
+      // notifications are optional
+    }
+  } catch (error) {
+    dialog.showErrorBox('抓取失败', error instanceof Error ? error.message : String(error))
+  }
+}
+
+function createTray(): void {
+  tray = new Tray(loadTrayIcon())
+  tray.setToolTip('桌序 — 桌面图标布局管理器')
+
+  const template: MenuItemConstructorOptions[] = [
+    { label: '打开桌序', click: showWindow },
+    { label: '抓取当前布局', click: () => void captureQuick() },
+    { type: 'separator' },
+    { label: '退出桌序', click: () => { isQuitting = true; app.quit() } }
+  ]
+  tray.setContextMenu(Menu.buildFromTemplate(template))
+  tray.on('double-click', showWindow)
+}
+
+async function wrap<T>(fn: () => Promise<T> | T): Promise<IpcResult<T>> {
+  try {
+    return { ok: true, data: await fn() }
+  } catch (error) {
+    return { ok: false, error: toApiError(error) }
+  }
+}
+
+function registerIpc(): void {
+  ipcMain.handle(IPC.statusGet, () => wrap(() => getCore().service.status()))
+  ipcMain.handle(IPC.layoutsList, () => wrap(() => getCore().service.list()))
+  ipcMain.handle(IPC.layoutsGet, (_event, id: string) => wrap(() => getCore().service.get(id)))
+  ipcMain.handle(IPC.layoutsCapture, (_event, input: CaptureInput) => wrap(async () => {
+    const profile = await getCore().service.capture(input)
+    broadcastLayoutsChanged()
+    return profile
+  }))
+  ipcMain.handle(IPC.layoutsApply, (_event, id: string, options?: ApplyOptions) => wrap(async () => {
+    const result = await getCore().service.apply(id, options)
+    broadcastLayoutsChanged()
+    return result
+  }))
+  ipcMain.handle(IPC.layoutsDelete, (_event, id: string) => wrap(async () => {
+    await getCore().service.remove(id)
+    broadcastLayoutsChanged()
+    return undefined
+  }))
+  ipcMain.handle(IPC.layoutsRename, (_event, id: string, name: string) => wrap(async () => {
+    const profile = await getCore().service.rename(id, name)
+    broadcastLayoutsChanged()
+    return profile
+  }))
+  ipcMain.handle(IPC.layoutsSetAutoSwitch, (_event, id: string, enabled: boolean) => wrap(async () => {
+    const profile = await getCore().service.setAutoSwitch(id, enabled)
+    broadcastLayoutsChanged()
+    return profile
+  }))
+  ipcMain.handle(IPC.undo, () => wrap(async () => {
+    const result = await getCore().service.undo()
+    broadcastLayoutsChanged()
+    return result
+  }))
+  ipcMain.handle(IPC.settingsGet, () => wrap(() => getCore().service.settingsSnapshot()))
+  ipcMain.handle(IPC.settingsUpdate, (_event, patch: Partial<AppSettings>) => wrap(async () => {
+    const settings = await getCore().settings.update(patch)
+    closeToTray = settings.closeToTray
+    broadcastStatusChanged()
+    return settings
+  }))
+  ipcMain.handle(IPC.openDataDir, () => wrap(async () => {
+    const error = await shell.openPath(getCore().paths.dataDir)
+    if (error) throw new AppError('INTERNAL_ERROR', error, 500)
+  }))
+  ipcMain.handle(IPC.installMcp, () => wrap(() => ({
+    path: getCliShimPath(),
+    snippet: buildMcpSnippet()
+  })))
+  ipcMain.handle(IPC.captureLegacy, () => wrap(() => getCore().service.captureLegacy()))
+}
+
+function createBackend(): DesktopBackend {
+  if (process.platform === 'win32') {
+    const helperPath = app.isPackaged
+      ? join(process.resourcesPath, 'win32', 'Zhuoxu.Win32.exe')
+      : join(app.getAppPath(), 'resources', 'win32', 'Zhuoxu.Win32.exe')
+    if (existsSync(helperPath)) {
+      return new Win32Backend(helperPath)
+    }
+  }
+  return new MockDesktopBackend()
+}
+
+async function bootstrap(): Promise<void> {
+  try {
+    core = await createCore({
+      backend: createBackend()
+    })
+    closeToTray = (await core.settings.get()).closeToTray
+    if (!app.isPackaged && core.backend.kind === 'mock') {
+      await seedDemoLayouts(core)
+    }
+    registerIpc()
+    Menu.setApplicationMenu(null)
+    createWindow()
+    createTray()
+    screen.on('display-added', () => broadcastStatusChanged())
+    screen.on('display-removed', () => broadcastStatusChanged())
+    screen.on('display-metrics-changed', () => broadcastStatusChanged())
+  } catch (error) {
+    dialog.showErrorBox('桌序启动失败', error instanceof Error ? error.message : String(error))
+    app.quit()
+  }
+}
+
+const gotLock = app.requestSingleInstanceLock()
+if (!gotLock) {
+  app.quit()
+} else {
+  app.on('second-instance', showWindow)
+  app.on('activate', showWindow)
+  app.on('before-quit', () => {
+    isQuitting = true
+    void core?.backend.dispose()
+  })
+  app.on('window-all-closed', () => {
+    if (!closeToTray) app.quit()
+  })
+  void app.whenReady().then(bootstrap)
+}

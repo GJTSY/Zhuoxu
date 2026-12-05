@@ -1,0 +1,47 @@
+appId: com.zhuoxu.app
+productName: 桌序
+executableName: Zhuoxu
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - out/**/*
+  - package.json
+
+extraResources:
+  - from: resources/icon.png
+    to: icon.png
+  - from: resources/win32
+    to: win32
+    filter:
+      - "**/*"
+      - "!.gitkeep"
+  - from: resources/cli
+    to: cli
+    filter:
+      - "**/*"
+      - "!.gitkeep"
+
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: build/icon.ico
+  artifactName: Zhuoxu-${version}-${arch}.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: false
+  createStartMenuShortcut: true
+  shortcutName: 桌序
+
+portable:
+  artifactName: Zhuoxu-${version}-portable.${ext}

@@ -1,1 +1,203 @@
-# Zhuoxu
+# 桌序 (Zhuoxu)
+
+> 把桌面图标摆回它该在的位置。
+
+**桌序**是一个 Windows 桌面图标布局管理器：抓取、保存、恢复桌面图标位置，支持多显示器和 DPI，并通过 GUI、CLI、REST API 和 MCP 共用同一套核心能力。
+
+![桌序主界面](docs/assets/ui-preview.png)
+
+## 项目状态
+
+当前是可运行的 **M0/M1 骨架**：
+
+- ✅ Electron + React + TypeScript + Tailwind 桌面壳
+- ✅ C# .NET 8 Win32 helper，已能读取真实桌面：157 个图标、双屏、物理坐标
+- ✅ 布局抓取、布局列表、布局预览、应用计划（dry-run）、撤销记录
+- ✅ Win32 后端与 mock 后端可切换
+- ✅ 命令行：`status` / `list` / `capture` / `apply` / `undo` / `legacy-import`
+- 🚧 自动切换、REST API、MCP、OpenCode 注册、打包发布仍在路线图中
+
+> 桌序只读取桌面图标的**显示名称和屏幕坐标**，不读取任何桌面文件内容，不上传数据。
+
+## 功能
+
+- **布局抓取**：保存图标名称、屏幕坐标、显示器拓扑、DPI、图标间距和视图 flags
+- **布局恢复**：按显示器设备映射，支持仅第二屏 ↔ 扩展模式
+- **多显示器与 DPI**：per-monitor v2，物理像素坐标，支持负坐标
+- **应用预览**：应用前 dry-run，显示将移动/缺失/已就位数量
+- **撤销与备份**：应用前保存撤销快照、`IconLayouts` 注册表备份
+- **旧版迁移**：导入 DesktopIconKeeper 的 `external-only-lvm.txt`
+- **本地接口**：CLI、REST API、MCP 共用 `src/core`（REST/MCP 为 M4）
+- **中文优先**：UI、文档和 CLI 输出以中文为主
+
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 桌面壳 | Electron 45、electron-vite 6 |
+| UI | React 19、TypeScript、Tailwind CSS 4、Zustand |
+| 本地核心 | 纯 Node/TypeScript，不依赖 Electron/React |
+| Win32 适配 | C# .NET 8 独立 helper，JSON-RPC over stdio |
+| 测试 | Vitest |
+| 打包 | electron-builder（构建产物只在本地） |
+
+## 架构
+
+```text
+React Renderer
+  → preload (contextBridge)
+  → Electron main (窗口 / 托盘 / IPC / 自动切换)
+      → TS core（布局 / 规划 / 拓扑 / 历史 / 设置 / 文件安全）
+      → Win32 helper（C#：ListView / COM / Registry）
+      → REST API（Hono，M4）
+  → CLI / MCP（同一套 core，不需要 GUI）
+```
+
+核心目录：
+
+```text
+src/
+├─ core/       纯 Node/TS：布局、拓扑、应用规划、历史、设置、文件锁
+├─ main/       Electron 主进程、托盘、IPC、API、后端选择
+├─ preload/    contextBridge typed API
+├─ renderer/   React UI
+├─ cli/        命令行 + MCP stdio server
+└─ shared/     领域类型、Zod schema、IPC/API 契约
+native/
+└─ Zhuoxu.Win32/   C# Win32 helper 源码
+docs/          规划、架构、协议、API、MCP、测试、安全文档
+tests/         单元与集成测试
+```
+
+## 快速开始
+
+### 环境要求
+
+- Windows 10/11 x64
+- Node.js 20+（开发时使用 Node 24）
+- .NET 8 SDK（构建 Win32 helper）
+- 不需要管理员权限
+
+### 安装
+
+```powershell
+npm install
+npx install-electron
+npm run build:win32
+```
+
+如果 Electron 二进制下载失败，可以设置镜像：
+
+```powershell
+$env:ELECTRON_MIRROR = "https://npmmirror.com/mirrors/electron/"
+npx install-electron
+```
+
+### 开发
+
+```powershell
+npm run dev
+```
+
+### 检查与构建
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+```
+
+### 本地打包（不上传构建包）
+
+```powershell
+npm run dist
+```
+
+构建产物在 `release/`，已加入 `.gitignore`；仓库只包含源码。
+
+## 使用
+
+### GUI
+
+1. 启动 `npm run dev` 或安装版本
+2. 点击「抓取当前布局」，保存当前桌面
+3. 选择布局，点击「应用此布局」
+4. 先看 dry-run 计划，确认后移动图标
+5. 如果不满意，点击「撤销上次应用」
+
+### CLI
+
+```powershell
+# 查看当前桌面状态（只读）
+npm run cli -- status
+
+# 列出布局
+npm run cli -- list
+
+# 抓取当前布局（只读桌面，不会移动图标）
+npm run cli -- capture "扩展布局" --description "外接屏在右侧"
+
+# 预览应用计划（不会移动）
+npm run cli -- apply "扩展布局" --dry-run
+
+# 真正应用（会移动图标，需要 --yes）
+npm run cli -- apply "扩展布局" --yes
+
+# 撤销上一次应用（需要 --yes）
+npm run cli -- undo --yes
+
+# 导入旧版 DesktopIconKeeper 快照
+npm run cli -- legacy-import
+```
+
+所有读取命令支持 `--json`。
+
+## 数据与隐私
+
+- 数据目录：`%APPDATA%\Zhuoxu\`
+- 配置：`settings.json`
+- 布局：`layouts.json`
+- 撤销历史：`history/`
+- 备份：`backups/`（包含 `IconLayouts` 注册表备份）
+- 日志：`logs/`
+
+桌序只读取：
+
+- 桌面 ListView 中的图标**显示名称**
+- 图标在屏幕上的**物理坐标**
+- 显示器拓扑、DPI、图标尺寸/间距、视图 flags
+- `HKCU\Software\Microsoft\Windows\Shell\Bags\1\Desktop` 中的 `IconLayouts` 备份
+
+不会读取文件内容，不会上传数据，不需要管理员权限。
+
+## 接口路线图
+
+- **REST API**：`127.0.0.1` + Bearer token + OpenAPI，见 `docs/api.md`
+- **MCP**：`zhuoxu_*` 工具，供 OpenCode 直接调用，见 `docs/mcp.md`
+- **CLI**：已可用，见 `docs/mcp.md` 和 `npm run cli -- --help`
+- **OpenCode**：M4 提供一键 MCP 配置写入（带备份）
+
+## 已知限制
+
+- 仅支持 Windows 10/11 x64
+- 图标通过显示名称匹配；如果图标被重命名，应用时会被报告为缺失
+- 桌面“自动排列图标”开启时，Windows 可能覆盖手动位置
+- 安装包和 helper 未签名，SmartScreen 可能提示
+- REST/MCP/自动切换仍在实现中
+- 构建产物（`release/`、`resources/win32/*.exe`、`resources/cli/*.cjs`）不进入 Git
+
+## 开发文档
+
+- [实施计划](docs/plan.md)
+- [架构](docs/architecture.md)
+- [Win32 helper 协议](docs/win32-protocol.md)
+- [REST API](docs/api.md)
+- [MCP 与 CLI](docs/mcp.md)
+- [测试与验收](docs/testing.md)
+- [安全与隐私](docs/security.md)
+
+## License
+
+[MIT](LICENSE) © 2026 GJTSY
+
+仓库：<https://github.com/GJTSY/Zhuoxu>

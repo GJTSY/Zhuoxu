@@ -1,0 +1,291 @@
+# 桌序实施计划
+
+状态：M0/M1 已完成，M2 进行中；M3–M5 待实现。
+更新时间：2026-12-05。
+
+## 1. 里程碑目标
+
+把「桌面图标布局管理器」做成一个可日常使用的 Windows 桌面应用：
+
+- 抓取、保存、恢复桌面图标布局
+- 多显示器、DPI、仅第二屏/扩展模式
+- 自动切换、撤销、备份
+- GUI、REST API、MCP、CLI 共用同一套 core
+- 本地优先，不需要管理员权限，不上传数据
+
+## 2. 验收标准
+
+### MVP 验收
+
+1. 应用能启动，托盘可用，数据目录自动创建。
+2. 能读取真实桌面：图标数量、显示器拓扑、DPI、坐标正确。
+3. 能抓取布局并在预览中显示图标点阵。
+4. 能应用布局：先 dry-run，再移动图标，最后 `SaveViewState` 持久化。
+5. 能撤销上一次应用，恢复图标位置。
+6. 仅第二屏 ↔ 扩展切换后布局保持（自动切换开启时自动恢复）。
+7. Explorer 重启、整机重启后布局保持。
+8. REST API 可用：`/health`、`/api/v1/status`、`/openapi.json`。
+9. MCP 可用：OpenCode 能看到并调用 `zhuoxu_*` 工具。
+10. 安装版/便携版可启动，CLI/MCP 配置可用。
+11. 不读取桌面文件内容，不要求管理员权限。
+
+### 非目标（MVP 不做）
+
+- 跨平台（macOS/Linux）
+- 云端同步、账号体系
+- 图标动画/画板（core 预留 `setPositions`，后续 M6）
+- 修改图标图片、快捷方式目标或桌面文件
+- 自动更新、代码签名
+- 多用户/多租户
+
+### 约束
+
+- Windows 10/11 x64
+- Electron + React + TypeScript + Tailwind
+- C# .NET 8 helper 独立进程
+- 构建产物只在本地，不进 Git
+- 不读取文件内容，不申请管理员权限
+
+## 3. 研究证据
+
+| 问题 | 方法 | 结果 | 影响 | 置信度 |
+|---|---|---|---|---|
+| 桌面图标位置能否读写 | 上一轮 PowerShell + LVM 验证 | 156 个图标可读，`LVM_SETITEMPOSITION` 可写 | 采用 LVM + `SaveViewState` | 高 |
+| 持久化是否可靠 | 切换模式 + Explorer 重启 | 布局保持；`IconLayouts` 21436→19910 字节 | 用 `IShellView::SaveViewState` | 高 |
+| 多显示器坐标 | 真实双屏 | 虚拟屏 5120×1677；内屏 `(-2560,77,0,1677)`；外屏 `(0,0,2560,1440)` | 采用物理坐标 + 视图原点 | 高 |
+| DPI 是否会偏移 | PowerShell 是 DPI-unaware | 显示器矩形被虚拟化 | helper 必须 per-monitor v2 | 高 |
+| 图标名称是否足够匹配 | 读取 157 个图标 | 显示名称唯一，无重名 | MVP 用名称匹配 + index 兜底 | 中高 |
+| C# helper 能否在 Electron 外运行 | `dotnet publish` + `--self-test` | 成功读取 157 图标、2 屏、75×98 间距 | 采用独立 helper | 高 |
+| Electron 应用能否启动 | `npm run start` + CDP 截图 | 主窗口、preload、Win32 后端正常 | 骨架可用 | 高 |
+| `LVM_GETITEMSPACING` 常量 | 实测 | +3 实际是 `LVM_SETIMAGELIST`，会清空图标 image list；正确值是 +51 | 已修复，写入 AGENTS.md | 高 |
+
+## 4. 架构
+
+```text
+React Renderer
+  → preload (contextBridge)
+  → Electron main
+      → TS core（布局 / 规划 / 拓扑 / 历史 / 设置 / 文件锁）
+      → Win32 helper（C#：ListView / COM / Registry）
+      → REST API（Hono，M4）
+  → CLI / MCP（同一套 core，不需要 GUI）
+```
+
+### 关键数据流
+
+**抓取**
+
+```text
+UI/CLI capture
+  → backend.getState()
+  → helper 读取 ListView 图标名称/坐标 + 显示器信息
+  → core 构建 LayoutProfile（screen/local/view 坐标）
+  → LayoutStore 原子写 + 备份
+```
+
+**应用**
+
+```text
+UI apply
+  → backend.getState()
+  → ApplyPlanner 生成 moves/missing/warnings
+  → dry-run 返回预览
+  → 用户确认
+  → HistoryService 保存撤销快照
+  → helper 备份 IconLayouts
+  → helper 批量 setItemPositions + 校验 + SaveViewState
+  → 返回 ApplyResult
+```
+
+**撤销**
+
+```text
+HistoryService.latest()
+  → 用历史 icons + 当前视图生成临时 profile
+  → ApplyPlanner 映射
+  → helper 应用 + SaveViewState
+```
+
+## 5. 契约
+
+### LayoutProfile
+
+- `schemaVersion: 1`
+- `id`、`name`、`description`
+- `topology`：hash、class、virtualRect、monitors、primaryDevice
+- `snapshot`：viewRect、virtualRect、monitors、iconSize、spacing、flags
+- `icons`：name、index、screenX/Y、monitor、localX/Y
+- `autoSwitch`
+
+### ApplyPlan
+
+- `topologyMatch`: exact / same-monitors / partial / none
+- `moves`: itemIndex、name、from、to、monitor、screenX/Y
+- `missing`: name、reason
+- `unchanged`
+- `warnings`
+
+### 坐标模型
+
+- `viewRect`：桌面 ListView 窗口矩形（视图原点）
+- `screenX/screenY`：物理屏幕坐标
+- `x/y`：ListView 视图坐标 = screen - viewRect 原点
+- `localX/localY`：相对显示器左上角
+- 应用时：目标 screen = 当前显示器原点 + local；目标 view = screen - 当前 viewRect 原点
+
+### 错误模型
+
+```ts
+{ ok: false, error: { code, message, hint?, details? } }
+```
+
+常用错误码：
+
+- `VALIDATION_ERROR`
+- `NOT_FOUND`
+- `CONFLICT`
+- `BUSY`
+- `DESKTOP_BACKEND_UNAVAILABLE`
+- `DESKTOP_ACCESS_DENIED`
+- `DESKTOP_LISTVIEW_NOT_FOUND`
+- `SAVE_VIEW_STATE_FAILED`
+- `STORAGE_ERROR`
+- `UNSUPPORTED_PLATFORM`
+
+## 6. 失败路径
+
+- **helper 启动失败**：回退 mock 或显示“Win32 组件未就绪”；提示 `npm run build:win32`
+- **Explorer 正在重启**：helper 重试找 ListView 最多 10 秒；仍失败返回 `DESKTOP_LISTVIEW_NOT_FOUND`
+- **SaveViewState 失败**：位置已移动但未持久化；返回 warning，允许重试/撤销
+- **部分图标移动失败**：不保存视图状态；保留撤销快照
+- **helper 崩溃**：backend 拒绝 pending 请求，下次调用重启
+- **写文件失败**：原子写保留旧文件；备份/隔离损坏文件
+- **并发 apply**：`desktop.lock` 串行化；返回 `BUSY`
+- **跨进程写 layouts.json**：`layouts.lock` + 原子写
+- **显示器拓扑变化**：dry-run 显示映射警告；应用后校验目标显示器
+- **图标改名/删除**：报告 missing，不删除/不移动其它文件
+
+## 7. 任务与里程碑
+
+### M0 — 脚手架与契约（完成）
+
+- Electron + React + TS + Tailwind
+- `src/shared` 类型/Zod/错误
+- `src/core` 路径、原子写、锁、LayoutStore、SettingsStore、ApplyPlanner、MockBackend
+- `src/main` 窗口、托盘、IPC、Win32/Mock 后端选择
+- `src/preload` typed API
+- `src/renderer` 主界面、预览、抓取/应用/设置弹窗
+- `src/cli` status/list/capture/apply/undo/legacy-import
+- 文档、MIT、.gitignore
+- 验收：typecheck、12 个单测、build 通过、Electron 启动、CDP 截图
+
+### M1 — Win32 helper + 真实读取（完成）
+
+- C# `.NET 8` helper：JSON-RPC over stdio
+- per-monitor v2、STA、`SendMessageTimeout`
+- `getState`：图标名称/坐标、显示器、DPI、间距、flags
+- `applyPositions`：16-bit/32-bit、校验、`SaveViewState`
+- `backupRegistry` / `restoreRegistry`
+- `Win32Backend` 客户端 + 超时/重启
+- 主进程优先使用 Win32 后端
+- 验收：`--self-test` 读取 157 图标、2 屏、5120×1677、75×98 间距
+
+### M2 — UI 完整化（进行中）
+
+已完成：列表、预览、抓取、dry-run、应用、撤销、设置、旧版导入。
+
+待完成：
+
+- 应用后校验结果展示
+- 撤销历史列表
+- 空状态/错误状态细化
+- 预览标签避让、缩放优化
+- 首次运行引导
+- 真实 apply 的手工验收
+
+### M3 — 自动切换与可靠性
+
+- Electron `screen` 事件 + 轮询兜底
+- 拓扑 hash 精确匹配；每布局 `autoSwitch`
+- 去抖、等待 Explorer 稳定、暂停开关
+- 开机启动、快捷键
+- pending journal / 启动恢复
+- 日志与诊断
+- 验收：仅第二屏 ↔ 扩展自动恢复；Explorer 重启；整机重启
+
+### M4 — REST / CLI / MCP / OpenCode
+
+- Hono + `@hono/node-server` + `@hono/zod-openapi`
+- Bearer token、127.0.0.1、拒绝 Origin、限流
+- `/api/v1/status`、`/layouts`、`capture`、`apply`、`undo`、`history`、`auto-switch`
+- MCP stdio server：`zhuoxu_*` 工具
+- CLI shim：`%APPDATA%\Zhuoxu\cli\zhuoxu.cmd`
+- OpenCode `opencode.jsonc` 一键写入（`jsonc-parser` + 备份）
+- 可选 OpenCode 使用指南技能
+- 验收：curl、CLI、MCP handshake、OpenCode 实际调用
+
+### M5 — 打包与最终验收
+
+- electron-builder NSIS + portable
+- 构建 helper/CLI 到 resources
+- 安装版默认不创建桌面快捷方式
+- README、API/MCP 文档、故障排查
+- 打包后冒烟、CLI/MCP 冒烟
+- 真实双屏手工验收
+- 验收：安装/启动/抓取/应用/撤销/自动切换/接口全链路
+
+### M6 — 可选创意方向
+
+- `desktop_move` / `desktop_arrange` 高级工具
+- 图标时钟/波浪/贪吃蛇
+- 专用文件夹画布/像素画
+- 这些复用 `setPositions`，不与布局管理器冲突
+
+## 8. 任务卡示例
+
+```text
+ID: M3-AUTO-SWITCH
+目标: 显示器拓扑变化时自动应用匹配布局
+输入/契约: TopologySignature、LayoutProfile.autoSwitch、settings.autoSwitch
+文件所有权: src/core/services/AutoSwitchService.ts、src/main/displayWatcher.ts、tests/unit/autoSwitch.test.ts
+依赖: M2
+实现要点: 去抖 2s；等待图标数稳定；精确 hash 匹配；保存撤销点；失败只通知不弹窗
+验收命令: npm run typecheck && npm test
+风险/停止条件: 拓扑事件不触发时用轮询兜底；不要自动移动未确认的图标
+阶段: M3
+Agent: 主线
+```
+
+## 9. 验收阶梯
+
+```text
+typecheck
+  → 单元测试（12 个已通过）
+  → helper --self-test（只读）
+  → Electron 启动 + CDP 截图
+  → CLI status/capture（只读）
+  → dry-run apply
+  → 用户确认后的真实 apply/undo
+  → 模式切换 / Explorer 重启 / 整机重启
+  → 打包后冒烟
+  → OpenCode MCP 实际调用
+```
+
+## 10. 风险
+
+- **Win32/COM/DPI**：不同 Windows 版本、Explorer 重启、权限差异
+- **名称映射**：图标改名后失效；后续可加 PIDL
+- **自动排列/对齐网格**：可能覆盖位置；M2 提示，后续可临时关闭 flags
+- **helper 体积**：self-contained 约 64MB；可接受，后续可评估 framework-dependent
+- **未签名**：SmartScreen/AV 提示；README 说明
+- **Electron preload 路径**：`.mjs` 必须匹配
+- **REST/MCP 安全**：本地 token、Origin、限流、confirm
+- **构建产物泄漏**：`.gitignore` + 预检脚本 + 只 stage 明确文件
+
+## 11. 下一步
+
+1. 完成 M2 的真实 apply/undo 手工验收（需用户确认）
+2. 实现 M3 自动切换、日志、启动恢复
+3. 实现 M4 REST/MCP/OpenCode 注册
+4. 打包 portable/NSIS，跑冒烟
+5. 更新 README/截图，推送源码（不含构建包）

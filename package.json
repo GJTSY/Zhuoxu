@@ -1,0 +1,66 @@
+{
+  "name": "zhuoxu",
+  "version": "0.1.0",
+  "description": "桌序 — Windows 桌面图标布局管理器",
+  "main": "./out/main/index.js",
+  "author": "GJTSY",
+  "license": "MIT",
+  "private": false,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/GJTSY/Zhuoxu.git"
+  },
+  "homepage": "https://github.com/GJTSY/Zhuoxu",
+  "bugs": {
+    "url": "https://github.com/GJTSY/Zhuoxu/issues"
+  },
+  "keywords": [
+    "desktop",
+    "icons",
+    "layout",
+    "windows",
+    "electron",
+    "mcp"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "start": "electron-vite preview",
+    "build": "npm run typecheck && electron-vite build",
+    "build:win32": "node scripts/build-win32.mjs --configuration Release",
+    "build:win32:debug": "node scripts/build-win32.mjs --configuration Debug",
+    "build:cli": "node scripts/build-cli.mjs",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cli": "tsx src/cli/index.ts",
+    "mcp": "tsx src/cli/index.ts mcp",
+    "dist": "npm run build && npm run build:win32 && npm run build:cli && electron-builder",
+    "dist:dir": "npm run build && npm run build:win32 && npm run build:cli && electron-builder --dir"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^3.25.76",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^24.3.0",
+    "@types/react": "^19.1.12",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.12",
+    "electron-vite": "^6.0.0",
+    "tailwindcss": "^4.3.5",
+    "tsup": "^8.5.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.2",
+    "vite": "^8.4.1",
+    "vitest": "^3.2.4"
+  }
+}

@@ -1,0 +1,129 @@
+# AGENTS.md — 桌序开发约定
+
+本文件给后续编码代理使用。先读本文件，再读 `docs/plan.md` 和 `docs/architecture.md`。
+
+## 项目是什么
+
+桌序（Zhuoxu）是 Windows 桌面图标布局管理器：
+
+- 抓取/恢复桌面图标位置
+- 多显示器、DPI、仅第二屏/扩展模式
+- GUI + CLI + REST API + MCP 共用 `src/core`
+- C# Win32 helper 只做低层 ListView/COM/Registry 操作
+
+## 常用命令
+
+```powershell
+npm install
+npx install-electron          # Electron 二进制需要单独安装；失败时设置 ELECTRON_MIRROR
+npm run build:win32           # 构建 C# helper 到 resources/win32（本地产物，不进 Git）
+npm run dev                   # Electron 开发
+npm run typecheck             # 主进程 + 渲染进程类型检查
+npm test                      # Vitest
+npm run build                 # typecheck + electron-vite build
+npm run build:cli             # 打包 CLI 到 resources/cli/index.cjs（本地产物）
+npm run dist                  # 本地安装包/便携版，输出 release/，不进 Git
+```
+
+## 分层规则
+
+```text
+renderer → preload → main → core
+cli/mcp ───────────────→ core
+core → shared + Node 内置
+```
+
+- `core` 禁止 import `electron`、`react`、DOM API
+- `renderer` 禁止 import `fs`/`path`/`child_process`/`core`
+- `preload` 只做 `contextBridge` 和 `IpcResult` 解包，不写业务
+- `main` 只做编排、参数校验、窗口/托盘/API，不写业务规则
+- 所有实际能力先写 `core`，再暴露到 IPC/API/CLI/MCP
+
+## 数据目录
+
+- `%APPDATA%\Zhuoxu\settings.json`
+- `%APPDATA%\Zhuoxu\layouts.json`
+- `%APPDATA%\Zhuoxu\history\`
+- `%APPDATA%\Zhuoxu\backups\`
+- `%APPDATA%\Zhuoxu\logs\`
+- 测试用 `ZHUOXU_DATA_DIR` 指向临时目录
+
+持久化 JSON 必须带 `schemaVersion`，用 Zod 校验，写入走 `atomicWriteJson`，覆盖前备份。
+
+## 安全红线
+
+1. 不读取桌面文件内容；只读图标显示名称、坐标和显示器信息。
+2. 不需要管理员权限；不要要求用户以管理员身份运行。
+3. 真实移动图标前先生成 dry-run 计划，并保存撤销快照和 `IconLayouts` 备份。
+4. 自动化测试使用 `MockDesktopBackend`；不要在测试里移动真实图标。
+5. `apply`、`undo`、`delete`、高级图标移动必须可撤销或需要明确确认。
+6. 不把构建包、日志、备份、数据库、`.env`、密钥提交到 Git。
+7. 提交使用 `github-safe-commit`：本地 noreply 作者、扫描暂存区、只 stage 明确文件。
+
+## Win32 helper 约定
+
+- 源码：`native/Zhuoxu.Win32`
+- 输出：`resources/win32/Zhuoxu.Win32.exe`（本地构建，Git 忽略）
+- 协议：JSON-RPC over stdio，一行一个请求/响应，见 `docs/win32-protocol.md`
+- 方法：`getState`、`applyPositions`、`saveViewState`、`backupRegistry`、`restoreRegistry`、`ping`
+- 进程：`--serve`；`--self-test` 只读；`--version`
+- 坐标：ListView 视图坐标 + 视口原点 `viewRect` + 物理屏幕坐标
+- DPI：启动时设置 per-monitor v2
+- COM：`IShellView::SaveViewState` 必须在 STA 线程
+
+### 已踩坑（务必保留）
+
+1. **`LVM_GETITEMSPACING` 是 `LVM_FIRST + 51`（0x1033），不是 `+3`。**
+   `LVM_FIRST + 3` 是 `LVM_SETIMAGELIST`，会把桌面图标 image list 设空。
+   曾因误用导致图标图像消失；通过重启 Explorer 恢复。读取间距必须用 +51，
+   并且 `--self-test` 只能发送只读消息。
+2. **Electron preload 输出是 `index.mjs`。**
+   `package.json` 是 `"type": "module"`，主进程必须加载
+   `join(dirname, '../preload/index.mjs')`。
+3. **主进程路径用 `fileURLToPath(new URL('.', import.meta.url))`**，
+   不要依赖 CJS 的 `__dirname`。
+4. **不要用 `git add -A`**；构建产物和本地元数据绝对不能进仓库。
+5. **真实 `apply` 会移动用户图标。**
+   开发/测试时只用 `getState`、`capture`、`dry-run`；真实 apply 必须由用户点击确认。
+
+## UI 约定
+
+- 中文优先，暗色主题，蓝色强调色
+- 布局列表 + 显示器/图标点阵预览 + 右侧详情
+- 应用前必须展示 dry-run 摘要和警告
+- 失败用 toast；不要用 `alert`
+- 顶部标题栏是自定义 drag region，窗口控制由 `titleBarOverlay` 提供
+
+## 接口约定
+
+- 统一响应：`{ ok: true, data }` 或 `{ ok: false, error: { code, message, hint? } }`
+- IPC：main 包 `IpcResult`，preload 解包并抛错
+- REST：`127.0.0.1` + Bearer token + 拒绝浏览器 Origin + 简单限流
+- MCP：工具返回 JSON 文本；破坏性操作要求 `confirm`
+- CLI：读取命令支持 `--json`；`apply`/`undo` 需要 `--yes`
+
+## 构建产物
+
+以下只留在本地，不提交：
+
+- `node_modules/`
+- `out/`
+- `dist/`
+- `release/`
+- `resources/win32/*.exe`
+- `resources/cli/*.cjs`
+- `native/**/bin`、`native/**/obj`
+- `logs/`、`backups/`、`history/`
+- `.writ/`、`.opencode/`
+
+## 提交
+
+使用 `github-safe-commit` 技能。提交前：
+
+```powershell
+git status --short
+git diff --cached --name-only
+node "C:\Users\<user>\.config\opencode\skills\github-safe-commit\scripts\preflight-github.mjs"
+```
+
+提交作者必须是 GitHub noreply。默认只 commit；只有用户明确要求才 push。

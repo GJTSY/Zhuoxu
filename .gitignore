@@ -1,0 +1,65 @@
+# dependencies
+node_modules/
+
+# build output
+out/
+dist/
+release/
+artifacts/
+coverage/
+playwright-report/
+test-results/
+.vite/
+
+# generated native/cli bundles (source lives in native/ and src/)
+resources/win32/*
+!resources/win32/.gitkeep
+resources/cli/*
+!resources/cli/.gitkeep
+
+# native intermediate
+native/**/bin/
+native/**/obj/
+
+# runtime data / logs / backups
+logs/
+backups/
+history/
+*.log
+*.tmp
+*.pid
+*.sqlite
+*.db
+*.db-wal
+*.db-shm
+
+# secrets and local config
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+.npmrc
+.pypirc
+
+# local agent / editor metadata
+.writ/
+.skilldeck/
+.opencode/
+.vscode/
+.idea/
+*.code-workspace
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# installers and archives
+*.exe
+*.msi
+*.zip
+*.7z
+*.dmg
+*.pkg

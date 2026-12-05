@@ -1,0 +1,4 @@
+This directory receives the built Win32 helper.
+
+Run `npm run build:win32` to generate `Zhuoxu.Win32.exe` here.
+The executable is a local build artifact and is ignored by Git.
