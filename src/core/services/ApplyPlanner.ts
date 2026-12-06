@@ -63,10 +63,12 @@ export function planApply(
   options: ApplyOptions = {}
 ): ApplyPlan {
   const match = topologyMatch(profile, current)
-  const byName = new Map<string, (typeof current.items)[number]>()
+  const byName = new Map<string, (typeof current.items)[number][]>()
   for (const item of current.items) {
     const key = normalizeName(item.name)
-    if (!byName.has(key)) byName.set(key, item)
+    const queue = byName.get(key)
+    if (queue) queue.push(item)
+    else byName.set(key, [item])
   }
 
   const moves: ApplyMove[] = []
@@ -87,7 +89,7 @@ export function planApply(
   }
 
   for (const icon of profile.icons) {
-    const currentItem = byName.get(normalizeName(icon.name))
+    const currentItem = byName.get(normalizeName(icon.name))?.shift()
     if (!currentItem) {
       missing.push({ name: icon.name, reason: 'not-on-desktop' })
       continue

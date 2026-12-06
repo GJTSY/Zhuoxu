@@ -105,8 +105,8 @@ HTTP 状态：
 ```
 
 - `dryRun: true`：返回 `ApplyPlan`，不移动图标
-- `dryRun: false`：移动图标，保存撤销快照和注册表备份
-- `confirm` 不强制；`apply` 是可撤销操作，但建议先 dry-run
+- `dryRun: false`：移动图标，保存撤销快照和注册表备份；必须同时传 `confirm: true`
+- 建议先 dry-run，再带 `confirm: true` 真正应用
 
 ### `POST /api/v1/undo`
 

@@ -98,7 +98,12 @@ core → shared + Node 内置
 7. **自动切换默认关闭。**
    `AutoSwitchService` 只匹配拓扑 hash 完全相同且布局 `autoSwitch=true` 的布局；
    `DisplayWatcher` 去抖并等待 Explorer 稳定；托盘可暂停；启动修复使用 `force`。
-   真实双屏切换/重启验收前不要默认开启。
+8. **同名图标不能只按名称建 Map。**
+   桌面可能有多个同名图标（例如两个 Kimi）；`ApplyPlanner` 必须按出现顺序
+   逐个别匹配，否则会漏掉第二个并让其它目标位置失败。
+9. **`LVM_SETITEMPOSITION` 目标被占用会让 Windows 挤位。**
+   同列循环移动时按原顺序执行会把整列挤下一行；helper 需按依赖顺序执行，
+   目标成环时先把一个图标移到临时空位。验收时用 147/147 位置匹配检查。
 
 ## UI 约定
 

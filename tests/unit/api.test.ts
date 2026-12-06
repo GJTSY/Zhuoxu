@@ -102,6 +102,29 @@ describe('REST API', () => {
     expect(body.data.moves).toHaveLength(0)
   })
 
+  it('requires confirmation for real apply', async () => {
+    const capture = await app.request('/api/v1/layouts/capture', {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ name: '应用确认布局' })
+    })
+    const captured = await read(capture)
+    const response = await app.request(`/api/v1/layouts/${captured.data.id}/apply`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({})
+    })
+    expect(response.status).toBe(400)
+    expect((await read(response)).error.code).toBe('CONFIRM_REQUIRED')
+
+    const dryRun = await app.request(`/api/v1/layouts/${captured.data.id}/apply`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ dryRun: true })
+    })
+    expect(dryRun.status).toBe(200)
+  })
+
   it('requires confirmation for delete and undo', async () => {
     const capture = await app.request('/api/v1/layouts/capture', {
       method: 'POST',

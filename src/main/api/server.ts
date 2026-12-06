@@ -153,6 +153,9 @@ export function createApiApp(core: AppCore, options: ApiAppOptions): Hono {
       missingMonitorPolicy: body.missingMonitorPolicy === 'primary' ? 'primary' : 'skip',
       source: 'manual'
     }
+    if (!applyOptions.dryRun && body.confirm !== true) {
+      return fail(c, 400, 'CONFIRM_REQUIRED', '应用布局需要 confirm: true')
+    }
     const result = await core.service.apply(c.req.param('id'), applyOptions)
     if (!applyOptions.dryRun) options.onChanged()
     return ok(c, result)

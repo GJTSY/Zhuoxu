@@ -197,11 +197,11 @@ public sealed class DesktopSession
         var flags = GetViewFlags();
         if (flags.AutoArrange)
         {
-            result.Warnings.Add("桌面“自动排列图标”已开启，位置可能被 Windows 重新排列");
+            result.Warnings.Add("桌面“自动排列图标”已开启，位置可能被 Windows 重新排列。");
         }
         if (flags.SnapToGrid)
         {
-            result.Warnings.Add("桌面“对齐到网格”已开启，位置可能被轻微吸附");
+            result.Warnings.Add("桌面“对齐到网格”已开启，位置可能被轻微吸附。");
         }
 
         IntPtr lv = FindDesktopListViewWithRetry();
@@ -230,36 +230,19 @@ public sealed class DesktopSession
             SendMessageTimeout(lv, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, out _);
             redrawDisabled = true;
 
-            foreach (var position in positions)
+            // Windows may push an icon to the next free slot when its target is
+            // still occupied. Apply moves in dependency order; when targets
+            // form a cycle, park one icon in a free staging slot first.
+            var currentPositions = ReadItemPositions(lv, process, remotePoint);
+            var ordered = BuildSafeOrder(lv, positions, currentPositions, out int stagedCount);
+            if (stagedCount > 0)
             {
-                if (position.X is >= short.MinValue and <= short.MaxValue &&
-                    position.Y is >= short.MinValue and <= short.MaxValue)
-                {
-                    int packed = ((position.Y & 0xFFFF) << 16) | (position.X & 0xFFFF);
-                    SendMessageTimeout(
-                        lv,
-                        LVM_SETITEMPOSITION,
-                        (IntPtr)position.Index,
-                        (IntPtr)packed,
-                        SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                        2000,
-                        out _);
-                }
-                else
-                {
-                    byte[] pointBuffer = new byte[8];
-                    BitConverter.GetBytes(position.X).CopyTo(pointBuffer, 0);
-                    BitConverter.GetBytes(position.Y).CopyTo(pointBuffer, 4);
-                    WriteProcessMemory(process, remotePoint, pointBuffer, new UIntPtr((uint)pointBuffer.Length), out _);
-                    SendMessageTimeout(
-                        lv,
-                        LVM_SETITEMPOSITION32,
-                        (IntPtr)position.Index,
-                        remotePoint,
-                        SMTO_ABORTIFHUNG | SMTO_BLOCK,
-                        2000,
-                        out _);
-                }
+                result.Warnings.Add($"检测到目标位置冲突，已临时移动 {stagedCount} 个图标");
+            }
+
+            foreach (var position in ordered)
+            {
+                SendItemPosition(lv, process, remotePoint, position.Index, position.X, position.Y);
             }
 
             SendMessageTimeout(lv, WM_SETREDRAW, (IntPtr)1, IntPtr.Zero, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, out _);
@@ -334,6 +317,205 @@ public sealed class DesktopSession
         }
 
         return result;
+    }
+
+    private static void SendItemPosition(
+        IntPtr lv,
+        IntPtr process,
+        IntPtr remotePoint,
+        int index,
+        int x,
+        int y)
+    {
+        if (x is >= short.MinValue and <= short.MaxValue &&
+            y is >= short.MinValue and <= short.MaxValue)
+        {
+            int packed = ((y & 0xFFFF) << 16) | (x & 0xFFFF);
+            SendMessageTimeout(
+                lv,
+                LVM_SETITEMPOSITION,
+                (IntPtr)index,
+                (IntPtr)packed,
+                SMTO_ABORTIFHUNG | SMTO_BLOCK,
+                2000,
+                out _);
+            return;
+        }
+
+        byte[] pointBuffer = new byte[8];
+        BitConverter.GetBytes(x).CopyTo(pointBuffer, 0);
+        BitConverter.GetBytes(y).CopyTo(pointBuffer, 4);
+        WriteProcessMemory(process, remotePoint, pointBuffer, new UIntPtr((uint)pointBuffer.Length), out _);
+        SendMessageTimeout(
+            lv,
+            LVM_SETITEMPOSITION32,
+            (IntPtr)index,
+            remotePoint,
+            SMTO_ABORTIFHUNG | SMTO_BLOCK,
+            2000,
+            out _);
+    }
+
+    private static Dictionary<int, (int X, int Y)> ReadItemPositions(
+        IntPtr lv,
+        IntPtr process,
+        IntPtr remotePoint)
+    {
+        var positions = new Dictionary<int, (int X, int Y)>();
+        UIntPtr countValue = SendMessageValue(lv, LVM_GETITEMCOUNT, IntPtr.Zero, IntPtr.Zero);
+        int count = unchecked((int)countValue.ToUInt64());
+        if (count < 0) count = 0;
+
+        for (int i = 0; i < count; i += 1)
+        {
+            SendMessageValue(lv, LVM_GETITEMPOSITION, (IntPtr)i, remotePoint);
+            byte[] buffer = new byte[8];
+            ReadProcessMemory(process, remotePoint, buffer, new UIntPtr((uint)buffer.Length), out _);
+            positions[i] = (BitConverter.ToInt32(buffer, 0), BitConverter.ToInt32(buffer, 4));
+        }
+
+        return positions;
+    }
+
+    private static List<(int Index, int X, int Y)> BuildSafeOrder(
+        IntPtr lv,
+        List<ApplyPositionDto> positions,
+        Dictionary<int, (int X, int Y)> currentPositions,
+        out int stagedCount)
+    {
+        var pending = new List<ApplyPositionDto>(positions);
+        var current = new Dictionary<int, (int X, int Y)>(currentPositions);
+        var targets = positions.Select((position) => (position.X, position.Y)).ToList();
+        var staged = new HashSet<int>();
+        var usedStaging = new List<(int X, int Y)>();
+        var ordered = new List<(int Index, int X, int Y)>();
+        stagedCount = 0;
+
+        while (pending.Count > 0)
+        {
+            int chosen = -1;
+            for (int i = 0; i < pending.Count; i += 1)
+            {
+                var move = pending[i];
+                bool blocked = false;
+                foreach (var other in pending)
+                {
+                    if (other.Index == move.Index) continue;
+                    if (current.TryGetValue(other.Index, out var position) &&
+                        Near(position.X, position.Y, move.X, move.Y))
+                    {
+                        blocked = true;
+                        break;
+                    }
+                }
+
+                if (blocked) continue;
+                chosen = i;
+                break;
+            }
+
+            if (chosen >= 0)
+            {
+                var move = pending[chosen];
+                ordered.Add((move.Index, move.X, move.Y));
+                current[move.Index] = (move.X, move.Y);
+                pending.RemoveAt(chosen);
+                continue;
+            }
+
+            int candidateIndex = pending.FindIndex((move) => !staged.Contains(move.Index));
+            if (candidateIndex < 0)
+            {
+                foreach (var move in pending)
+                {
+                    ordered.Add((move.Index, move.X, move.Y));
+                }
+                break;
+            }
+
+            var candidate = pending[candidateIndex];
+            var slot = FindFreeSlot(lv, current.Values.ToList(), targets, usedStaging);
+            usedStaging.Add(slot);
+            staged.Add(candidate.Index);
+            stagedCount += 1;
+            ordered.Add((candidate.Index, slot.X, slot.Y));
+            current[candidate.Index] = slot;
+        }
+
+        return ordered;
+    }
+
+    private static (int X, int Y) FindFreeSlot(
+        IntPtr lv,
+        List<(int X, int Y)> currentPoints,
+        List<(int X, int Y)> targetPoints,
+        List<(int X, int Y)> usedStaging)
+    {
+        var spacing = GetItemSpacing(lv);
+        GetWindowRect(lv, out RECT rect);
+        int width = Math.Max(1, rect.Right - rect.Left);
+        int height = Math.Max(1, rect.Bottom - rect.Top);
+        int originX = currentPoints.Count > 0 ? currentPoints.Min((point) => point.X) : 0;
+        int originY = currentPoints.Count > 0 ? currentPoints.Min((point) => point.Y) : 0;
+        int columns = Math.Max(1, width / Math.Max(1, spacing.X));
+        int rows = Math.Max(1, height / Math.Max(1, spacing.Y));
+
+        for (int row = 0; row < rows + currentPoints.Count + targetPoints.Count; row += 1)
+        {
+            for (int column = 0; column < columns; column += 1)
+            {
+                int x = originX + column * spacing.X;
+                int y = originY + row * spacing.Y;
+                if (NearAny(currentPoints, x, y, spacing) ||
+                    NearAny(targetPoints, x, y, spacing) ||
+                    usedStaging.Any((point) => Near(point.X, point.Y, x, y)))
+                {
+                    continue;
+                }
+
+                return (x, y);
+            }
+        }
+
+        int startX = Math.Max(
+            currentPoints.Count > 0 ? currentPoints.Max((point) => point.X) : 0,
+            targetPoints.Count > 0 ? targetPoints.Max((point) => point.X) : 0) + spacing.X * 2;
+        int startY = originY;
+        for (int slot = 0; ; slot += 1)
+        {
+            int x = startX + (slot % 20) * spacing.X;
+            int y = startY + (slot / 20) * spacing.Y;
+            if (NearAny(currentPoints, x, y, spacing) ||
+                NearAny(targetPoints, x, y, spacing) ||
+                usedStaging.Any((point) => Near(point.X, point.Y, x, y)))
+            {
+                continue;
+            }
+
+            return (x, y);
+        }
+    }
+
+    private static bool Near(int x1, int y1, int x2, int y2) =>
+        Math.Abs(x1 - x2) <= 1 && Math.Abs(y1 - y2) <= 1;
+
+    private static bool NearAny(
+        List<(int X, int Y)> points,
+        int x,
+        int y,
+        SpacingDto spacing)
+    {
+        int halfX = Math.Max(2, spacing.X / 2);
+        int halfY = Math.Max(2, spacing.Y / 2);
+        foreach (var point in points)
+        {
+            if (Math.Abs(point.X - x) < halfX && Math.Abs(point.Y - y) < halfY)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public void SaveViewState()

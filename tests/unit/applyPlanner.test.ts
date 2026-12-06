@@ -104,6 +104,41 @@ describe('ApplyPlanner', () => {
     const plan = planApply(layout, target)
     expect(plan.warnings.some((warning) => warning.includes('自动排列'))).toBe(true)
   })
+
+  it('matches duplicate icon names in capture order', () => {
+    const source = snapshotA()
+    source.items.push({
+      index: 2,
+      name: '图标 A',
+      x: 300,
+      y: 100,
+      screenX: 300,
+      screenY: 100,
+      monitor: source.monitors[0].device
+    })
+    const layout = createLayoutFromSnapshot(source, { name: '重名图标' })
+    layout.icons = layout.icons.map((icon, index) => ({
+      ...icon,
+      screenX: index === 0 ? 50 : index === 2 ? 400 : icon.screenX
+    }))
+
+    const target = snapshotA()
+    target.items.push({
+      index: 2,
+      name: '图标 A',
+      x: 300,
+      y: 100,
+      screenX: 300,
+      screenY: 100,
+      monitor: target.monitors[0].device
+    })
+
+    const plan = planApply(layout, target)
+    expect(plan.missing).toHaveLength(0)
+    expect(plan.moves.map((move) => move.itemIndex).sort()).toEqual([0, 2])
+    expect(plan.moves.find((move) => move.itemIndex === 0)?.to.x).toBe(50)
+    expect(plan.moves.find((move) => move.itemIndex === 2)?.to.x).toBe(400)
+  })
 })
 
 describe('TopologyService', () => {

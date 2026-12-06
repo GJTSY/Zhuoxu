@@ -1,6 +1,6 @@
 # 桌序实施计划
 
-状态：M0–M5 打包已完成；真实双屏、Explorer/整机重启验收待完成。
+状态：M0–M5 打包已完成；真实双屏自动切换已通过，Explorer/整机重启验收待完成。
 更新时间：2026-12-06。
 
 ## 1. 里程碑目标
@@ -65,6 +65,9 @@
 | NSIS/portable | `npm run dist` + `smoke:installer` | 安装/启动/卸载通过，开始菜单快捷方式，卸载保留用户数据 | M5 安装包可用 | 高 |
 | portable | CDP 9225 | 便携版启动，Win32 后端、147 图标、4 个布局 | 便携版可用 | 高 |
 | exe 资源 | `signExecutable: false` | 图标/版本信息已写入，代码签名跳过 | 安装包未签名但外观正常 | 高 |
+| 真实双屏自动切换 | 手动 Win+P 切换 | 扩展 147/147、单屏 147/147，自动应用并保存撤销点 | M3 主路径通过 | 高 |
+| 目标位置互相占位 | 实际切换 + diff | 顺序设置会被 Windows 挤下一行；改为依赖排序 + 临时空位 | helper 已修复 | 高 |
+| 重名图标 | 桌面有两个 Kimi | 按名称取第一个会漏掉第二个；改为按出现顺序匹配 | planner 已修复 | 高 |
 
 ## 4. 架构
 
@@ -212,7 +215,7 @@ HistoryService.latest()
 - 已补：撤销历史列表（最近 20 次，可按时间恢复）
 - 已补：开机自启（`app.setLoginItemSettings`，静默启动到托盘）
 
-### M3 — 自动切换与可靠性（核心完成，待真实双屏验收）
+### M3 — 自动切换与可靠性（真实双屏已通过，重启验收待做）
 
 已完成：
 
@@ -222,14 +225,17 @@ HistoryService.latest()
 - `logger`：`%APPDATA%\Zhuoxu\logs\app.log`
 - `desktop.lock` 防止自动切换与手动 apply 并发
 - 单元测试：自动切换 4 个场景
+- 真实“仅第二屏 ↔ 扩展”切换通过：147 个图标 147/147 匹配，`source: 'auto'` 历史快照
+- 重名图标按出现顺序匹配（两个 Kimi）
+- helper 按依赖顺序移动图标；目标占位成环时先移到临时空位，避免整列被 Windows 挤下去
+- 开机自启：`app.setLoginItemSettings` + `--hidden` 静默到托盘
+- 自动切换部分失败时记录 failed/verified/saveViewState 并通知错误
 
-待完成/验收：
+待验收：
 
-- 真实“仅第二屏 ↔ 扩展”切换
 - Explorer 重启、整机重启
-- 开机启动、全局快捷键
+- 全局快捷键
 - pending journal 启动恢复
-- 真实双屏下确认不会误移动
 
 ### M4 — REST / CLI / MCP / OpenCode（完成）
 

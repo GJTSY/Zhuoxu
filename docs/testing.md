@@ -5,7 +5,7 @@
 已验证：
 
 - `npm run typecheck` 通过
-- `npm test`：7 个测试文件、26 个测试通过（含自动切换 4 个、REST API 7 个、设置持久化 2 个、历史恢复 1 个）
+- `npm test`：7 个测试文件、28 个测试通过（含自动切换 4 个、REST API 8 个、设置持久化 2 个、历史恢复 1 个、重名图标 1 个）
 - `npm run build` 通过
 - `npm run start` 能启动 Electron，preload 正常
 - C# helper `--self-test` 读取真实桌面成功：
@@ -31,6 +31,11 @@
   - 11 个 `zhuoxu_*` 工具
   - `zhuoxu_status` 返回 `backend: win32`、`iconCount > 0`
   - 安装版 CLI shim 也能完成同样握手
+- 真实双屏自动切换通过：
+  - 扩展 → 仅第二屏：自动应用「单屏布局」，147 个图标全在第二屏
+  - 仅第二屏 → 扩展：自动应用「扩展布局」，147/147 位置匹配
+  - 日志有 `[auto] ... -> applied`，历史新增 `source: auto` 快照
+  - 重名图标（两个 Kimi）和整列占位冲突已修复
 - NSIS 安装包冒烟通过：
   - 静默安装到临时目录
   - 开始菜单快捷方式创建，无桌面快捷方式
@@ -56,7 +61,7 @@ npm test
 
 覆盖：
 
-- `ApplyPlanner`：精确匹配、跨拓扑映射、缺失图标、自动排列警告
+- `ApplyPlanner`：精确匹配、跨拓扑映射、缺失图标、自动排列警告、重名图标按出现顺序匹配
 - `TopologyService`：hash 稳定性、单屏/扩展分类
 - `LayoutStore`：CRUD、名称冲突、重命名/删除、`schemaVersion`
 - `HistoryService`：摘要列表、按 ID 恢复、恢复前快照

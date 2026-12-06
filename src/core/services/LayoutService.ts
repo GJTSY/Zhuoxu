@@ -123,6 +123,9 @@ export class LayoutService {
         plan.moves.map((move) => ({ index: move.itemIndex, x: move.to.x, y: move.to.y })),
         { saveViewState: true }
       )
+      for (const warning of result.warnings) {
+        if (!plan.warnings.includes(warning)) plan.warnings.push(warning)
+      }
 
       let verified = 0
       try {

@@ -63,6 +63,20 @@ export class AutoSwitchService {
       if (!('applied' in result)) {
         return { applied: false, reason: 'error', layout, plan, error: 'apply returned a plan' }
       }
+      this.log(
+        `[auto] result applied=${result.applied} failed=${result.failed} ` +
+          `verified=${result.verified} saveViewState=${result.saveViewState}`
+      )
+      if (result.failed > 0 || !result.saveViewState) {
+        return {
+          applied: false,
+          reason: 'error',
+          layout,
+          plan,
+          result,
+          error: `部分图标未生效（failed=${result.failed}），视图状态未保存`
+        }
+      }
       return { applied: true, reason: 'applied', layout, plan, result }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
