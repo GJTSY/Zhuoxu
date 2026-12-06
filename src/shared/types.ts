@@ -176,6 +176,17 @@ export interface HistoryEntry {
   note: string
 }
 
+export interface HistorySummary {
+  id: string
+  createdAt: string
+  source: HistoryEntry['source']
+  layoutId: string | null
+  layoutName: string | null
+  note: string
+  iconCount: number
+  monitorCount: number
+}
+
 export interface CaptureInput {
   name: string
   description?: string

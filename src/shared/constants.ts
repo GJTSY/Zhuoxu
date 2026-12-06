@@ -34,6 +34,7 @@ export const IPC = {
   layoutsDelete: 'layouts:delete',
   layoutsRename: 'layouts:rename',
   layoutsSetAutoSwitch: 'layouts:set-auto-switch',
+  historyList: 'history:list',
   undo: 'history:undo',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',

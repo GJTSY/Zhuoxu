@@ -47,7 +47,7 @@
 - 不注入 DLL、不修改系统服务、不创建计划任务
 - 安装包按当前用户安装，不创建计划任务/系统服务
 - 卸载只删除程序目录和快捷方式，保留 `%APPDATA%\Zhuoxu`
-- 开机自启计划使用当前用户登录项，可选关闭（尚未实现）
+- 开机自启使用当前用户登录项（`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`，值名 `Zhuoxu`），可在设置页关闭；启动参数 `--hidden` 静默到托盘
 
 如果以管理员身份运行，可能无法正确访问当前用户的 Explorer 桌面；README 建议普通用户运行。
 

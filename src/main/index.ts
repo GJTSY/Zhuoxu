@@ -186,6 +186,23 @@ function createTray(): void {
   void refreshTrayMenu()
 }
 
+function applyAutoStart(enabled: boolean): void {
+  if (process.platform !== 'win32' || !app.isPackaged) return
+  app.setLoginItemSettings({
+    openAtLogin: enabled,
+    name: 'Zhuoxu',
+    path: process.execPath,
+    args: ['--hidden']
+  })
+}
+
+function applyRuntimeSettings(settings: AppSettings): void {
+  closeToTray = settings.closeToTray
+  applyAutoStart(settings.autoStart)
+  broadcastStatusChanged()
+  void refreshTrayMenu()
+}
+
 async function wrap<T>(fn: () => Promise<T> | T): Promise<IpcResult<T>> {
   try {
     return { ok: true, data: await fn() }
@@ -210,6 +227,7 @@ async function restartApi(): Promise<void> {
       port: settings.apiPort,
       token: settings.apiToken,
       onChanged: broadcastLayoutsChanged,
+      onSettingsChanged: applyRuntimeSettings,
       log: logger ?? undefined
     })
     broadcastStatusChanged()
@@ -247,21 +265,20 @@ function registerIpc(): void {
     broadcastLayoutsChanged()
     return profile
   }))
-  ipcMain.handle(IPC.undo, () => wrap(async () => {
-    const result = await getCore().service.undo()
+  ipcMain.handle(IPC.historyList, () => wrap(() => getCore().history.summaries()))
+  ipcMain.handle(IPC.undo, (_event, historyId?: string) => wrap(async () => {
+    const result = await getCore().service.undo(historyId)
     broadcastLayoutsChanged()
     return result
   }))
   ipcMain.handle(IPC.settingsGet, () => wrap(() => getCore().service.settingsSnapshot()))
   ipcMain.handle(IPC.settingsUpdate, (_event, patch: Partial<AppSettings>) => wrap(async () => {
     const settings = await getCore().settings.update(patch)
-    closeToTray = settings.closeToTray
+    applyRuntimeSettings(settings)
     logger?.(`[settings] ${Object.keys(patch).join(',')}`)
     if (patch.apiEnabled !== undefined || patch.apiPort !== undefined) {
       void restartApi()
     }
-    broadcastStatusChanged()
-    void refreshTrayMenu()
     return settings
   }))
   ipcMain.handle(IPC.openDataDir, () => wrap(async () => {
@@ -299,7 +316,9 @@ async function bootstrap(): Promise<void> {
     core = await createCore({
       backend: createBackend()
     })
-    closeToTray = (await core.settings.get()).closeToTray
+    const settings = await core.settings.get()
+    closeToTray = settings.closeToTray
+    applyAutoStart(settings.autoStart)
     logger = createLogger(core.paths.logsDir)
     logger(`[app] started backend=${core.backend.kind}`)
     if (!app.isPackaged && core.backend.kind === 'mock') {

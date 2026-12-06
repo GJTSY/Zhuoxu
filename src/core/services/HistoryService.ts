@@ -3,7 +3,13 @@ import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { AppError } from '../../shared/errors'
 import { HistoryFileSchema } from '../../shared/schemas'
-import type { DesktopSnapshot, HistoryEntry, LayoutIcon, LayoutProfile } from '../../shared/types'
+import type {
+  DesktopSnapshot,
+  HistoryEntry,
+  HistorySummary,
+  LayoutIcon,
+  LayoutProfile
+} from '../../shared/types'
 import type { CorePaths } from '../paths'
 import { atomicWriteJson, ensureDir, readJsonFile } from '../fs/atomic'
 import { buildTopology } from './TopologyService'
@@ -66,6 +72,20 @@ export class HistoryService {
       }
     }
     return result
+  }
+
+  async summaries(limit = 20): Promise<HistorySummary[]> {
+    const entries = await this.list(limit)
+    return entries.map((entry) => ({
+      id: entry.id,
+      createdAt: entry.createdAt,
+      source: entry.source,
+      layoutId: entry.layoutId,
+      layoutName: entry.layoutName,
+      note: entry.note,
+      iconCount: entry.icons.length,
+      monitorCount: entry.topology.monitorCount
+    }))
   }
 
   async latest(): Promise<HistoryEntry | null> {

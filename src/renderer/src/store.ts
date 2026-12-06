@@ -4,6 +4,7 @@ import type {
   AppStatus,
   ApplyPlan,
   CaptureInput,
+  HistorySummary,
   LayoutProfile
 } from '../../shared/types'
 
@@ -15,6 +16,7 @@ export interface ToastState {
 interface AppState {
   status: AppStatus | null
   layouts: LayoutProfile[]
+  history: HistorySummary[]
   settings: AppSettings | null
   selectedId: string | null
   busy: boolean
@@ -36,7 +38,8 @@ interface AppState {
   capture: (input: CaptureInput) => Promise<void>
   prepareApply: (id: string) => Promise<void>
   confirmApply: () => Promise<void>
-  undo: () => Promise<void>
+  loadHistory: () => Promise<void>
+  undo: (historyId?: string) => Promise<void>
   rename: (id: string, name: string) => Promise<void>
   remove: (id: string) => Promise<void>
   toggleAutoSwitch: (id: string, enabled: boolean) => Promise<void>
@@ -68,6 +71,7 @@ function api() {
 export const useAppStore = create<AppState>((set, get) => ({
   status: null,
   layouts: [],
+  history: [],
   settings: null,
   selectedId: null,
   busy: false,
@@ -190,12 +194,23 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  undo: async () => {
+  loadHistory: async () => {
+    try {
+      const history = await api().listHistory()
+      set({ history })
+    } catch (error) {
+      set({ toast: { message: messageOf(error), type: 'error' } })
+    }
+  },
+
+  undo: async (historyId) => {
     set({ busy: true })
     try {
-      const result = await api().undo()
+      const result = await api().undo(historyId)
       await get().refresh()
+      const history = await api().listHistory().catch(() => get().history)
       set({
+        history,
         busy: false,
         toast: {
           message: result.applied > 0 ? `已撤销，恢复 ${result.applied} 个图标` : '没有需要恢复的图标',

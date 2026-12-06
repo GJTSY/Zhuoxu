@@ -106,7 +106,8 @@ async function main() {
           layouts: status.layouts,
           helper: status.helperVersion,
           hasWin32Label: document.body.innerText.includes('Win32 后端'),
-          hasLayoutName: document.body.innerText.includes('扩展布局')
+          hasLayoutName: document.body.innerText.includes('扩展布局'),
+          hasHistoryLabel: document.body.innerText.includes('撤销历史')
         };
       })()`,
       awaitPromise: true,
@@ -124,7 +125,8 @@ async function main() {
       items: result.items > 0,
       layouts: result.layouts > 0,
       win32Label: result.hasWin32Label === true,
-      layoutName: result.hasLayoutName === true
+      layoutName: result.hasLayoutName === true,
+      historyLabel: result.hasHistoryLabel === true
     }
     const ok = Object.values(checks).every(Boolean)
 

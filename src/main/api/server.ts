@@ -16,6 +16,7 @@ export interface ApiAppOptions {
   token: string
   port: number
   onChanged: () => void
+  onSettingsChanged?: (settings: AppSettings) => void
   log?: (message: string) => void
 }
 
@@ -181,6 +182,7 @@ export function createApiApp(core: AppCore, options: ApiAppOptions): Hono {
     }
     const settings = await core.settings.update({ autoSwitch: body.enabled })
     options.onChanged()
+    options.onSettingsChanged?.(settings)
     const { apiToken, ...safe } = settings
     void apiToken
     return ok(c, safe)
@@ -212,6 +214,7 @@ export function createApiApp(core: AppCore, options: ApiAppOptions): Hono {
     }
     const settings = await core.settings.update(patch)
     options.onChanged()
+    options.onSettingsChanged?.(settings)
     const { apiToken, ...safe } = settings
     void apiToken
     return ok(c, safe)

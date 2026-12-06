@@ -5,7 +5,7 @@
 已验证：
 
 - `npm run typecheck` 通过
-- `npm test`：6 个测试文件、25 个测试通过（含自动切换 4 个、REST API 7 个、设置持久化 2 个）
+- `npm test`：7 个测试文件、26 个测试通过（含自动切换 4 个、REST API 7 个、设置持久化 2 个、历史恢复 1 个）
 - `npm run build` 通过
 - `npm run start` 能启动 Electron，preload 正常
 - C# helper `--self-test` 读取真实桌面成功：
@@ -59,6 +59,7 @@ npm test
 - `ApplyPlanner`：精确匹配、跨拓扑映射、缺失图标、自动排列警告
 - `TopologyService`：hash 稳定性、单屏/扩展分类
 - `LayoutStore`：CRUD、名称冲突、重命名/删除、`schemaVersion`
+- `HistoryService`：摘要列表、按 ID 恢复、恢复前快照
 - `legacyImport`：旧版快照解析、缺失文件错误
 
 ## 本地安装版冒烟
@@ -174,6 +175,23 @@ node resources\cli\index.cjs apply "测试布局" --dry-run --json
    - `%APPDATA%\Zhuoxu\logs\app.log` 有 `[auto] applied` 记录
    - 托盘「暂停自动切换」有效
 6. 设置页开启「启动时校正布局」，重启后检查一次
+
+## 撤销历史
+
+1. 应用一次布局，生成撤销点
+2. 点击右侧「撤销历史」
+3. 确认列表显示时间、来源（手动/自动/撤销前）、布局名和图标数
+4. 选择一个快照并点击「恢复选中快照」
+5. 检查图标位置恢复，且列表新增一条「撤销前」记录
+
+通过标准：恢复后仍可再次撤销；快照文件写入 `%APPDATA%\Zhuoxu\history\`。
+
+## 开机自启
+
+1. 设置页打开「开机自启」
+2. 检查注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 有 `Zhuoxu`，值为 `"<安装目录>\Zhuoxu.exe" --hidden`
+3. 关闭「开机自启」，确认该值被移除
+4. 手动运行 `Zhuoxu.exe --hidden`，确认窗口不弹出、托盘图标存在
 
 ## Explorer 重启
 

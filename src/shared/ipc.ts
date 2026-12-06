@@ -5,6 +5,7 @@ import type {
   ApplyPlan,
   ApplyResult,
   CaptureInput,
+  HistorySummary,
   LayoutProfile
 } from './types'
 
@@ -17,7 +18,8 @@ export interface ZhuoxuApi {
   deleteLayout(id: string): Promise<void>
   renameLayout(id: string, name: string): Promise<LayoutProfile>
   setLayoutAutoSwitch(id: string, enabled: boolean): Promise<LayoutProfile>
-  undo(): Promise<ApplyResult>
+  listHistory(): Promise<HistorySummary[]>
+  undo(historyId?: string): Promise<ApplyResult>
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   openDataDir(): Promise<void>

@@ -154,13 +154,16 @@ export class LayoutService {
     })
   }
 
-  async undo(): Promise<ApplyResult> {
+  async undo(historyId?: string): Promise<ApplyResult> {
     return withLock(this.paths.desktopLockFile, async () => {
-      const entry = await this.history.latest()
+      const entry = historyId ? await this.history.get(historyId) : await this.history.latest()
       if (!entry) {
         throw new AppError('NOT_FOUND', '没有可撤销的布局记录', 404)
       }
       const snapshot = await this.backend.getState()
+      if (historyId) {
+        await this.history.create(snapshot, 'undo', null, `恢复历史快照前：${entry.layoutName ?? '手动'}`)
+      }
       const profile = this.profileFromHistory(entry, snapshot)
       const plan = planApply(profile, snapshot, { missingMonitorPolicy: 'skip' })
       const started = Date.now()

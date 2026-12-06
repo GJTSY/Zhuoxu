@@ -4,6 +4,7 @@ import {
   Check,
   Clock3,
   HardDrive,
+  History,
   Layers,
   Pencil,
   Play,
@@ -11,7 +12,7 @@ import {
   Undo2,
   X
 } from 'lucide-react'
-import type { LayoutProfile } from '../../../shared/types'
+import type { HistorySummary, LayoutProfile } from '../../../shared/types'
 import { useAppStore } from '../store'
 import { formatTime } from '../lib/format'
 import { Badge, Button, IconButton, Modal, SectionTitle, Switch } from './ui'
@@ -20,9 +21,17 @@ function shortDevice(device: string): string {
   return device.replace(/^\\\\\.\\/, '')
 }
 
+function sourceLabel(source: HistorySummary['source']): string {
+  if (source === 'auto') return '自动'
+  if (source === 'undo') return '撤销前'
+  return '手动'
+}
+
 export function LayoutDetails({ layout }: { layout: LayoutProfile }): ReactNode {
   const busy = useAppStore((state) => state.busy)
+  const history = useAppStore((state) => state.history)
   const prepareApply = useAppStore((state) => state.prepareApply)
+  const loadHistory = useAppStore((state) => state.loadHistory)
   const undo = useAppStore((state) => state.undo)
   const rename = useAppStore((state) => state.rename)
   const remove = useAppStore((state) => state.remove)
@@ -31,11 +40,19 @@ export function LayoutDetails({ layout }: { layout: LayoutProfile }): ReactNode 
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(layout.name)
   const [deleteOpen, setDeleteOpen] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [historyId, setHistoryId] = useState<string | null>(null)
 
   useEffect(() => {
     setEditing(false)
     setName(layout.name)
   }, [layout.id, layout.name])
+
+  useEffect(() => {
+    if (historyOpen && !historyId && history.length > 0) {
+      setHistoryId(history[0].id)
+    }
+  }, [history, historyId, historyOpen])
 
   return (
     <aside className="flex w-[320px] shrink-0 flex-col border-l border-white/5 bg-[#0d1320]/60">
@@ -67,6 +84,19 @@ export function LayoutDetails({ layout }: { layout: LayoutProfile }): ReactNode 
           >
             <Undo2 className="h-4 w-4" />
             撤销上次应用
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full"
+            disabled={busy}
+            onClick={() => {
+              setHistoryId(null)
+              setHistoryOpen(true)
+              void loadHistory()
+            }}
+          >
+            <History className="h-4 w-4" />
+            撤销历史
           </Button>
         </div>
 
@@ -192,6 +222,70 @@ export function LayoutDetails({ layout }: { layout: LayoutProfile }): ReactNode 
           </div>
         </div>
       </div>
+
+      <Modal
+        open={historyOpen}
+        title="撤销历史"
+        subtitle="选择要恢复的桌面快照。恢复前会先保存当前桌面状态，之后仍可撤销。"
+        onClose={() => setHistoryOpen(false)}
+        width="max-w-xl"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setHistoryOpen(false)}>取消</Button>
+            <Button
+              variant="primary"
+              disabled={busy || !historyId}
+              onClick={() => {
+                if (!historyId) return
+                void (async () => {
+                  await undo(historyId)
+                  setHistoryOpen(false)
+                })()
+              }}
+            >
+              <Undo2 className="h-4 w-4" />
+              恢复选中快照
+            </Button>
+          </>
+        }
+      >
+        {history.length === 0 ? (
+          <p className="text-xs leading-6 text-slate-400">
+            还没有撤销记录。应用布局或自动切换后会在这里生成快照。
+          </p>
+        ) : (
+          <div className="max-h-[360px] space-y-2 overflow-y-auto pr-1">
+            {history.map((entry) => (
+              <button
+                key={entry.id}
+                type="button"
+                onClick={() => setHistoryId(entry.id)}
+                className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
+                  historyId === entry.id
+                    ? 'border-blue-400/50 bg-blue-400/10'
+                    : 'border-white/5 bg-white/[0.03] hover:bg-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-slate-100">
+                    {formatTime(entry.createdAt)}
+                  </span>
+                  <Badge tone={entry.source === 'auto' ? 'success' : entry.source === 'undo' ? 'warning' : 'primary'}>
+                    {sourceLabel(entry.source)}
+                  </Badge>
+                </div>
+                <div className="mt-1 truncate text-[11px] text-slate-400">
+                  {entry.layoutName ?? '桌面快照'}
+                  {entry.note ? ` · ${entry.note}` : ''}
+                </div>
+                <div className="mt-1 text-[10px] text-slate-500">
+                  {entry.iconCount} 个图标 · {entry.monitorCount} 台显示器
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <Modal
         open={deleteOpen}
