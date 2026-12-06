@@ -1,6 +1,6 @@
 # 桌序实施计划
 
-状态：M0–M5 打包已完成；真实双屏自动切换已通过，Explorer/整机重启验收待完成。
+状态：M0–M5 打包已完成；真实双屏自动切换、Explorer 重启已通过，整机重启验收待完成。
 更新时间：2026-12-06。
 
 ## 1. 里程碑目标
@@ -215,7 +215,7 @@ HistoryService.latest()
 - 已补：撤销历史列表（最近 20 次，可按时间恢复）
 - 已补：开机自启（`app.setLoginItemSettings`，静默启动到托盘）
 
-### M3 — 自动切换与可靠性（真实双屏已通过，重启验收待做）
+### M3 — 自动切换与可靠性（双屏/Explorer 已通过，整机重启待做）
 
 已完成：
 
@@ -230,10 +230,11 @@ HistoryService.latest()
 - helper 按依赖顺序移动图标；目标占位成环时先移到临时空位，避免整列被 Windows 挤下去
 - 开机自启：`app.setLoginItemSettings` + `--hidden` 静默到托盘
 - 自动切换部分失败时记录 failed/verified/saveViewState 并通知错误
+- Explorer 重启通过：147 个图标、extend 拓扑保持，应用/API 正常；同名 Kimi 位置集合一致
 
 待验收：
 
-- Explorer 重启、整机重启
+- 整机重启（含开机自启 + 启动校正）
 - 全局快捷键
 - pending journal 启动恢复
 
