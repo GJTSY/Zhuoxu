@@ -40,6 +40,10 @@
   - 重启后 147 个图标、extend 拓扑保持
   - 应用和 REST API 仍正常
   - 同名 Kimi 为两个不同项，位置集合一致（按名称匹配不区分二者）
+- 整机重启通过：
+  - 登录后桌序静默启动到托盘（`--hidden`，无可见主窗口）
+  - 5 秒后 `[auto] startup repair requested`，随后自动应用扩展布局
+  - 147/147 位置匹配，历史新增 `source: auto` 快照
 - NSIS 安装包冒烟通过：
   - 静默安装到临时目录
   - 开始菜单快捷方式创建，无桌面快捷方式
@@ -213,6 +217,17 @@ node resources\cli\index.cjs status --json
 ```
 
 检查图标数量、拓扑和布局是否保持。
+
+## 整机重启
+
+1. 设置页开启「开机自启」和「启动时校正布局」
+2. 重启电脑
+3. 登录后等 10 秒，不要手动打开桌序
+4. 检查：
+   - 托盘有桌序图标，主窗口未自动弹出
+   - `%APPDATA%\Zhuoxu\logs\app.log` 有 `[app] started` 和 `[auto] startup-repair -> applied`
+   - 图标数量、拓扑和布局与重启前一致
+   - 历史目录新增 `source: auto` 快照
 
 ## OpenCode 安装验收
 

@@ -1,6 +1,6 @@
 # 桌序实施计划
 
-状态：M0–M5 打包已完成；真实双屏自动切换、Explorer 重启已通过，整机重启验收待完成。
+状态：M0–M5 已完成；真实双屏、Explorer 重启、整机重启验收全部通过。
 更新时间：2026-12-06。
 
 ## 1. 里程碑目标
@@ -215,7 +215,7 @@ HistoryService.latest()
 - 已补：撤销历史列表（最近 20 次，可按时间恢复）
 - 已补：开机自启（`app.setLoginItemSettings`，静默启动到托盘）
 
-### M3 — 自动切换与可靠性（双屏/Explorer 已通过，整机重启待做）
+### M3 — 自动切换与可靠性（完成）
 
 已完成：
 
@@ -231,10 +231,10 @@ HistoryService.latest()
 - 开机自启：`app.setLoginItemSettings` + `--hidden` 静默到托盘
 - 自动切换部分失败时记录 failed/verified/saveViewState 并通知错误
 - Explorer 重启通过：147 个图标、extend 拓扑保持，应用/API 正常；同名 Kimi 位置集合一致
+- 整机重启通过：登录后静默启动到托盘，5 秒后启动校正自动应用扩展布局，147/147 匹配
 
-待验收：
+后续可选：
 
-- 整机重启（含开机自启 + 启动校正）
 - 全局快捷键
 - pending journal 启动恢复
 
@@ -256,7 +256,7 @@ HistoryService.latest()
 - OpenCode 使用指南技能自动安装（代码已准备，UI 未接入）
 - `zhuoxu_desktop_move` 高级工具（M6）
 
-### M5 — 打包与最终验收（打包完成，真实验收待做）
+### M5 — 打包与最终验收（完成）
 
 已完成：
 
@@ -267,12 +267,14 @@ HistoryService.latest()
 - `scripts/smoke-installer.mjs`：临时目录静默安装 → 启动/CDP → 卸载 → 校验用户数据保留
 - 安装版 REST API、MCP shim 冒烟通过
 - README 安装/卸载/冒烟说明
+- 真实双屏、Explorer 重启、整机重启验收通过
+- 最终全链路：安装/启动/抓取/应用/撤销/自动切换/接口/开机自启通过
 
-待完成：
+后续可选：
 
-- 真实双屏手工验收：仅第二屏 ↔ 扩展、Explorer 重启、整机重启
-- 最终全链路验收：安装/启动/抓取/应用/撤销/自动切换/接口
-- 可选：代码签名、自动更新、GitHub Release 说明
+- 代码签名、自动更新、GitHub Release 说明
+- 首次运行引导、全局快捷键、pending journal
+- OpenCode 使用指南技能 UI
 
 ### M6 — 可选创意方向
 
