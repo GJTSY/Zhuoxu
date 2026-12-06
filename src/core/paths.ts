@@ -12,6 +12,7 @@ export interface CorePaths {
   registryBackupsDir: string
   logsDir: string
   pendingApplyFile: string
+  snakeSessionFile: string
   layoutsLockFile: string
   desktopLockFile: string
 }
@@ -37,6 +38,7 @@ export function createCorePaths(dataDir = resolveDataDir()): CorePaths {
     registryBackupsDir,
     logsDir: join(dataDir, 'logs'),
     pendingApplyFile: join(dataDir, 'pending-apply.json'),
+    snakeSessionFile: join(dataDir, 'snake-session.json'),
     layoutsLockFile: join(dataDir, '.layouts.lock'),
     desktopLockFile: join(dataDir, '.desktop.lock')
   }

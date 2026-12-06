@@ -6,7 +6,12 @@ import type {
   ApplyResult,
   CaptureInput,
   HistorySummary,
-  LayoutProfile
+  LayoutProfile,
+  SnakeConfig,
+  SnakeDirection,
+  SnakeSetupPlan,
+  SnakeStartResult,
+  SnakeState
 } from './types'
 
 export interface ZhuoxuApi {
@@ -20,6 +25,14 @@ export interface ZhuoxuApi {
   setLayoutAutoSwitch(id: string, enabled: boolean): Promise<LayoutProfile>
   listHistory(): Promise<HistorySummary[]>
   undo(historyId?: string): Promise<ApplyResult>
+  planSnake(config: SnakeConfig): Promise<SnakeSetupPlan>
+  startSnake(config: SnakeConfig): Promise<SnakeStartResult>
+  pauseSnake(): Promise<SnakeState>
+  resumeSnake(): Promise<SnakeState>
+  stopSnake(): Promise<SnakeState>
+  snakeInput(direction: SnakeDirection): Promise<SnakeState>
+  getSnakeState(): Promise<SnakeState>
+  onSnakeState(callback: (state: SnakeState) => void): () => void
   getSettings(): Promise<AppSettings>
   updateSettings(patch: Partial<AppSettings>): Promise<AppSettings>
   openDataDir(): Promise<void>

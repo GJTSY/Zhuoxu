@@ -84,7 +84,8 @@ export class Win32Backend implements DesktopBackend {
       positions,
       options: {
         saveViewState: options.saveViewState,
-        dryRun: options.dryRun ?? false
+        dryRun: options.dryRun ?? false,
+        fast: options.fast ?? false
       }
     })
     return {

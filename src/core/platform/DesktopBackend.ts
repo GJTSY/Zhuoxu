@@ -9,6 +9,7 @@ export interface ApplyPosition {
 export interface ApplyBackendOptions {
   saveViewState: boolean
   dryRun?: boolean
+  fast?: boolean
 }
 
 export interface ApplyBackendResult {

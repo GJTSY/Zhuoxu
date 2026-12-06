@@ -122,6 +122,18 @@ core → shared + Node 内置
 - 设置：`autoSwitch`、`startupRepair`
 - 自动切换应用会走 `LayoutService.apply` 的 `desktop.lock`，并保存 `source: 'auto'` 撤销点
 
+## 贪吃蛇
+
+- 入口：主窗口顶栏游戏手柄按钮；纯 GUI，不暴露到 REST/MCP
+- 玩法：经典短蛇（8/12/16 节）和全员长蛇
+- 自动选屏：空屏 → 其它屏停车 → 同屏右侧停车 → 拒绝
+- 每帧只移动 2 个图标：头到新头格，尾到旧头格；吃食物时增长池图标补到旧头格
+- helper `applyPositions` 用 `fast: true`，跳过全量读取和逐项校验
+- 游戏会话：`%APPDATA%\Zhuoxu\snake-session.json`；退出/崩溃后必须恢复
+- 游戏期间暂停自动切换；布局 apply/undo 返回 `GAME_ACTIVE`
+- 透明覆盖层画食物/蛇头/身体标记；HUD 接收键盘，失焦暂停
+- 150% 缩放屏的图标网格是 75×98 × 1.5 ≈ 113×147，不能直接用全局 spacing
+
 ## 接口约定
 
 - 统一响应：`{ ok: true, data }` 或 `{ ok: false, error: { code, message, hint? } }`

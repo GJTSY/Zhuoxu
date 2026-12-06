@@ -262,6 +262,25 @@ npm run dist
 - `smoke-installer.mjs`：临时目录静默安装 → CDP 启动检查 → 卸载 → 校验用户数据保留
 - 安装/卸载只动程序目录和快捷方式，不删除 `%APPDATA%\Zhuoxu`
 
+## 贪吃蛇
+
+```text
+Renderer: SnakeSetup / SnakeHud / SnakeOverlay
+  → preload snake IPC
+  → main/snake.ts（计时器、覆盖层/HUD、输入、暂停/恢复）
+  → core/snake/SnakeService（开始/tick/恢复）
+  → core/snake/playfield（空屏/其它屏停车/同屏停车/全员长蛇）
+  → core/snake/SnakeGame（纯逻辑）
+  → backend.applyPositions(fast: true)（每帧 2 个位置）
+```
+
+- 游戏屏幕自动选择：空屏 → 其它屏停车 → 同屏右侧停车 → 拒绝
+- 固定蛇头；每帧头到新格、尾到旧头格；吃食物时增长池图标补到旧头格
+- 会话文件 `snake-session.json` 保存原始位置；启动时优先恢复
+- 游戏期间暂停自动切换；布局 apply/undo 返回 `GAME_ACTIVE`
+- 覆盖层透明、点击穿透；HUD 接收键盘，失焦暂停
+- 150% DPI 屏使用缩放后的 113×147 网格，不能直接用全局 75×98
+
 ## 失败路径
 
 | 失败 | 行为 |

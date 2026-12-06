@@ -29,6 +29,35 @@ body {
   user-select: none;
 }
 
+html.snake-overlay-root,
+html.snake-overlay-root body,
+html.snake-overlay-root #root,
+body.snake-overlay-body {
+  background: transparent !important;
+}
+
+body.snake-hud-body {
+  background: #0b0f17;
+}
+
+.snake-food {
+  animation: snake-pulse 1.2s ease-in-out infinite;
+}
+
+.snake-head {
+  animation: snake-head-glow 1.4s ease-in-out infinite;
+}
+
+@keyframes snake-pulse {
+  0%, 100% { transform: scale(0.92); opacity: 0.82; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+@keyframes snake-head-glow {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+
 button,
 input,
 textarea,

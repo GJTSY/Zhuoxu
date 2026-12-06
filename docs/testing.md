@@ -5,7 +5,7 @@
 已验证：
 
 - `npm run typecheck` 通过
-- `npm test`：7 个测试文件、28 个测试通过（含自动切换 4 个、REST API 8 个、设置持久化 2 个、历史恢复 1 个、重名图标 1 个）
+- `npm test`：10 个测试文件、41 个测试通过（含自动切换 4 个、REST API 8 个、设置持久化 2 个、历史恢复 1 个、重名图标 1 个、贪吃蛇 13 个）
 - `npm run build` 通过
 - `npm run start` 能启动 Electron，preload 正常
 - C# helper `--self-test` 读取真实桌面成功：
@@ -73,6 +73,9 @@ npm test
 - `TopologyService`：hash 稳定性、单屏/扩展分类
 - `LayoutStore`：CRUD、名称冲突、重命名/删除、`schemaVersion`
 - `HistoryService`：摘要列表、按 ID 恢复、恢复前快照
+- `SnakeGame`：移动、转向、吃食物、撞墙
+- `snake playfield`：空屏、其它屏停车、同屏停车、全员长蛇
+- `SnakeService`：经典/全员开始、tick、退出恢复、崩溃恢复
 - `legacyImport`：旧版快照解析、缺失文件错误
 
 ## 本地安装版冒烟
@@ -237,6 +240,30 @@ node resources\cli\index.cjs status --json
 4. 重启 OpenCode/重新加载会话
 5. 要求模型调用 `zhuoxu_status`，应返回当前双屏和图标数量
 6. 不要自动真实 apply；先让模型 dry-run
+
+## 贪吃蛇验收
+
+1. 打开顶栏「贪吃蛇」，确认自动选屏（优先空屏）
+2. 经典短蛇 8 节开始，确认：
+   - 蛇身图标移到游戏屏
+   - 覆盖层出现食物、蛇头光晕、身体标记、分数
+   - HUD 自动获得焦点，方向键可转向
+   - 空格暂停/继续，Esc 退出并恢复
+3. 选择全员长蛇，确认全部图标排成蛇，退出后恢复
+4. 开始游戏后强制结束 `Zhuoxu.exe`，重新启动：
+   - 日志出现 `[snake] recovered N icons`
+   - `snake-session.json` 被清理
+   - 图标位置与开始前一致
+5. 游戏期间尝试应用布局：返回 `GAME_ACTIVE`
+6. 游戏期间切换显示器：游戏停止并恢复
+
+通过标准：
+
+- 经典模式每帧最多 2 个图标移动
+- 游戏屏图标数量 = 蛇身 + 停车图标
+- 退出/崩溃恢复后，所有被移动图标回到原 `index` + 原坐标
+- 自动切换在游戏期间暂停，退出后恢复
+- 覆盖层透明、点击穿透；HUD 可见且可键盘控制
 
 ## 失败路径
 

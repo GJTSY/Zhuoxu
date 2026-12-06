@@ -7,6 +7,7 @@ import { Sidebar } from './components/Sidebar'
 import { Preview } from './components/Preview'
 import { LayoutDetails } from './components/LayoutDetails'
 import { CaptureDialog, ApplyDialog, SettingsDialog } from './components/Dialogs'
+import { SnakeSetup } from './snake/SnakeSetup'
 import { Toast } from './components/Toast'
 import { Badge, Button } from './components/ui'
 import { formatTime, topologyLabel } from './lib/format'
@@ -167,6 +168,7 @@ export default function App(): ReactNode {
       <CaptureDialog />
       <ApplyDialog />
       <SettingsDialog />
+      <SnakeSetup />
       <Toast />
     </div>
   )

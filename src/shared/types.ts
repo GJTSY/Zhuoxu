@@ -187,6 +187,95 @@ export interface HistorySummary {
   monitorCount: number
 }
 
+export type SnakeMode = 'classic' | 'full'
+export type SnakeSpeed = 'relaxed' | 'normal' | 'hard'
+export type SnakePhase =
+  | 'idle'
+  | 'starting'
+  | 'running'
+  | 'paused'
+  | 'gameOver'
+  | 'restoring'
+  | 'error'
+export type SnakeDirection = 'up' | 'down' | 'left' | 'right'
+export type SnakeParkingMode = 'none' | 'other-monitor' | 'same-monitor'
+
+export interface SnakeCell {
+  col: number
+  row: number
+}
+
+export interface SnakePlayfield {
+  device: string
+  rect: Rect
+  workArea: Rect
+  originX: number
+  originY: number
+  spacing: { x: number; y: number }
+  columns: number
+  rows: number
+  scale: number
+}
+
+export interface SnakeConfig {
+  mode: SnakeMode
+  length: number
+  speed: SnakeSpeed
+  displayDevice?: string
+}
+
+export interface SnakeSetupPlan {
+  ok: boolean
+  message?: string
+  parkingMode: SnakeParkingMode
+  playfield: SnakePlayfield | null
+  snakeLength: number
+  parkedCount: number
+  warnings: string[]
+}
+
+export interface SnakeState {
+  phase: SnakePhase
+  score: number
+  length: number
+  maxLength: number
+  speedMs: number
+  head: SnakeCell
+  body: SnakeCell[]
+  food: SnakeCell
+  playfield: SnakePlayfield | null
+  parkingMode: SnakeParkingMode
+  displayLabel: string
+  pausedReason?: string
+  lastError?: string
+}
+
+export interface SnakeStartResult {
+  state: SnakeState
+  warnings: string[]
+}
+
+export interface SnakeSessionIcon {
+  index: number
+  name: string
+  screenX: number
+  screenY: number
+  monitor: string
+  localX: number
+  localY: number
+}
+
+export interface SnakeSessionFile {
+  schemaVersion: 1
+  id: string
+  startedAt: string
+  config: SnakeConfig
+  playfield: SnakePlayfield
+  icons: SnakeSessionIcon[]
+  snakeIcons: number[]
+  parkedIcons: number[]
+}
+
 export interface CaptureInput {
   name: string
   description?: string

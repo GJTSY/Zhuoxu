@@ -9,12 +9,21 @@ import { MockDesktopBackend } from '../core/platform/MockDesktopBackend'
 import { Win32Backend } from '../core/platform/Win32Backend'
 import { AppError, toApiError } from '../shared/errors'
 import { APP_ID, IPC } from '../shared/constants'
-import type { AppSettings, ApplyOptions, CaptureInput, IpcResult } from '../shared/types'
+import type {
+  AppSettings,
+  ApplyOptions,
+  CaptureInput,
+  IpcResult,
+  SnakeConfig,
+  SnakeDirection,
+  SnakeState
+} from '../shared/types'
 import { seedDemoLayouts } from './demo'
 import { DisplayWatcher } from './displayWatcher'
 import { createLogger, type Logger } from './logger'
 import { installOpenCode } from './opencode'
 import { startApiServer, type ApiServer } from './api/server'
+import { SnakeController } from './snake'
 
 const dirname = fileURLToPath(new URL('.', import.meta.url))
 const startHidden = process.argv.includes('--hidden')
@@ -27,6 +36,8 @@ let core: AppCore | null = null
 let mainWindow: BrowserWindow | null = null
 let tray: Tray | null = null
 let displayWatcher: DisplayWatcher | null = null
+let snake: SnakeController | null = null
+let snakePausedBefore = false
 let apiServer: ApiServer | null = null
 let logger: Logger | null = null
 let isQuitting = false
@@ -35,6 +46,25 @@ let closeToTray = true
 function getCore(): AppCore {
   if (!core) throw new AppError('INTERNAL_ERROR', '桌序核心尚未初始化', 500)
   return core
+}
+
+function getSnake(): SnakeController {
+  if (!snake) throw new AppError('INTERNAL_ERROR', '贪吃蛇尚未初始化', 500)
+  return snake
+}
+
+function broadcastSnakeState(state: SnakeState): void {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send(IPC.eventSnakeState, state)
+  }
+}
+
+function notify(title: string, body: string): void {
+  try {
+    new Notification({ title, body }).show()
+  } catch {
+    // notifications are optional
+  }
 }
 
 function loadTrayIcon(): NativeImage {
@@ -271,6 +301,13 @@ function registerIpc(): void {
     broadcastLayoutsChanged()
     return result
   }))
+  ipcMain.handle(IPC.snakePlan, (_event, config: SnakeConfig) => wrap(() => getSnake().plan(config)))
+  ipcMain.handle(IPC.snakeStart, (_event, config: SnakeConfig) => wrap(() => getSnake().start(config)))
+  ipcMain.handle(IPC.snakePause, () => wrap(() => getSnake().pause()))
+  ipcMain.handle(IPC.snakeResume, () => wrap(() => getSnake().resume()))
+  ipcMain.handle(IPC.snakeStop, () => wrap(() => getSnake().stop()))
+  ipcMain.handle(IPC.snakeInput, (_event, direction: SnakeDirection) => wrap(() => getSnake().input(direction)))
+  ipcMain.handle(IPC.snakeStateGet, () => wrap(() => getSnake().getState()))
   ipcMain.handle(IPC.settingsGet, () => wrap(() => getCore().service.settingsSnapshot()))
   ipcMain.handle(IPC.settingsUpdate, (_event, patch: Partial<AppSettings>) => wrap(async () => {
     const settings = await getCore().settings.update(patch)
@@ -324,26 +361,38 @@ async function bootstrap(): Promise<void> {
     if (!app.isPackaged && core.backend.kind === 'mock') {
       await seedDemoLayouts(core)
     }
-    displayWatcher = new DisplayWatcher(
+    displayWatcher = new DisplayWatcher(core, logger, broadcastLayoutsChanged, notify)
+    snake = new SnakeController({
       core,
-      logger,
-      broadcastLayoutsChanged,
-      (title, body) => {
-        try {
-          new Notification({ title, body }).show()
-        } catch {
-          // notifications are optional
-        }
-      }
-    )
+      dirname,
+      log: (message) => logger?.(message),
+      onState: broadcastSnakeState,
+      onStarted: () => {
+        snakePausedBefore = displayWatcher?.isPaused() ?? false
+        displayWatcher?.pause(true)
+        mainWindow?.minimize()
+      },
+      onStopped: () => {
+        displayWatcher?.pause(snakePausedBefore)
+        if (!isQuitting) showWindow()
+      },
+      notify
+    })
+    await snake.recover()
     registerIpc()
     Menu.setApplicationMenu(null)
     createWindow()
     createTray()
     displayWatcher.start()
     await restartApi()
-    screen.on('display-added', () => broadcastStatusChanged())
-    screen.on('display-removed', () => broadcastStatusChanged())
+    screen.on('display-added', () => {
+      if (snake?.isActive()) void snake.stop().catch(() => undefined)
+      broadcastStatusChanged()
+    })
+    screen.on('display-removed', () => {
+      if (snake?.isActive()) void snake.stop().catch(() => undefined)
+      broadcastStatusChanged()
+    })
     screen.on('display-metrics-changed', () => broadcastStatusChanged())
   } catch (error) {
     dialog.showErrorBox('桌序启动失败', error instanceof Error ? error.message : String(error))
@@ -357,10 +406,24 @@ if (!gotLock) {
 } else {
   app.on('second-instance', showWindow)
   app.on('activate', showWindow)
-  app.on('before-quit', () => {
+  let quitInProgress = false
+  app.on('before-quit', (event) => {
+    if (quitInProgress) return
+    quitInProgress = true
     isQuitting = true
     displayWatcher?.dispose()
     logger?.('[app] quitting')
+    if (snake?.isActive()) {
+      event.preventDefault()
+      void (async () => {
+        await snake?.stop().catch(() => undefined)
+        await apiServer?.close().catch(() => undefined)
+        apiServer = null
+        await core?.backend.dispose().catch(() => undefined)
+        app.quit()
+      })()
+      return
+    }
     void apiServer?.close()
     apiServer = null
     void core?.backend.dispose()

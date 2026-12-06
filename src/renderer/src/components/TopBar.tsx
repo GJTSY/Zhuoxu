@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { LayoutGrid, Monitor, Settings } from 'lucide-react'
+import { Gamepad2, LayoutGrid, Monitor, Settings } from 'lucide-react'
 import { useAppStore } from '../store'
 import { describeTopology } from '../lib/format'
 import { Badge, IconButton, Switch } from './ui'
@@ -27,6 +27,7 @@ export function TopBar(): ReactNode {
   const busy = useAppStore((state) => state.busy)
   const saveSettings = useAppStore((state) => state.saveSettings)
   const openSettings = useAppStore((state) => state.openSettings)
+  const openSnake = useAppStore((state) => state.openSnake)
 
   const autoSwitch = settings?.autoSwitch ?? false
 
@@ -58,6 +59,9 @@ export function TopBar(): ReactNode {
             onChange={(checked) => void saveSettings({ autoSwitch: checked })}
           />
         </div>
+        <IconButton label="贪吃蛇" className="app-no-drag" onClick={() => openSnake(true)}>
+          <Gamepad2 className="h-4 w-4 text-cyan-300" />
+        </IconButton>
         <IconButton label="设置" className="app-no-drag" onClick={() => openSettings(true)}>
           <Settings className="h-4 w-4" />
         </IconButton>

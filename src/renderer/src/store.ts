@@ -23,6 +23,7 @@ interface AppState {
   bootstrapped: boolean
   toast: ToastState | null
   settingsOpen: boolean
+  snakeOpen: boolean
   captureOpen: boolean
   applyOpen: boolean
   applyPlan: ApplyPlan | null
@@ -31,6 +32,7 @@ interface AppState {
   refresh: () => Promise<void>
   select: (id: string) => void
   openSettings: (open: boolean) => void
+  openSnake: (open: boolean) => void
   openCapture: (open: boolean) => void
   closeApply: () => void
   showToast: (message: string, type?: ToastState['type']) => void
@@ -78,6 +80,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   bootstrapped: false,
   toast: null,
   settingsOpen: false,
+  snakeOpen: false,
   captureOpen: false,
   applyOpen: false,
   applyPlan: null,
@@ -127,6 +130,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   select: (id) => set({ selectedId: id }),
   openSettings: (open) => set({ settingsOpen: open }),
+  openSnake: (open) => set({ snakeOpen: open }),
   openCapture: (open) => set({ captureOpen: open }),
   closeApply: () => set({ applyOpen: false, applyPlan: null, applyLayoutId: null }),
   showToast: (message, type = 'info') => set({ toast: { message, type } }),

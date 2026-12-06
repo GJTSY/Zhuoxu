@@ -20,6 +20,7 @@ import type { SettingsStore } from '../storage/SettingsStore'
 import { buildTopology } from './TopologyService'
 import { createLayoutFromSnapshot } from './LayoutFactory'
 import { withLock } from '../fs/lock'
+import { pathExists } from '../fs/atomic'
 
 export class LayoutService {
   constructor(
@@ -92,6 +93,9 @@ export class LayoutService {
   }
 
   async apply(idOrName: string, options: ApplyOptions = {}): Promise<ApplyPlan | ApplyResult> {
+    if (await pathExists(this.paths.snakeSessionFile)) {
+      throw new AppError('GAME_ACTIVE', '贪吃蛇正在运行，请先退出游戏再应用布局', 423)
+    }
     const layout = await this.layouts.get(idOrName)
     const snapshot = await this.backend.getState()
     const plan = planApply(layout, snapshot, options)
@@ -158,6 +162,9 @@ export class LayoutService {
   }
 
   async undo(historyId?: string): Promise<ApplyResult> {
+    if (await pathExists(this.paths.snakeSessionFile)) {
+      throw new AppError('GAME_ACTIVE', '贪吃蛇正在运行，请先退出游戏再撤销', 423)
+    }
     return withLock(this.paths.desktopLockFile, async () => {
       const entry = historyId ? await this.history.get(historyId) : await this.history.latest()
       if (!entry) {

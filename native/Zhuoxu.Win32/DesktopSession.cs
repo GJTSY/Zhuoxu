@@ -230,6 +230,18 @@ public sealed class DesktopSession
             SendMessageTimeout(lv, WM_SETREDRAW, IntPtr.Zero, IntPtr.Zero, SMTO_ABORTIFHUNG | SMTO_BLOCK, 2000, out _);
             redrawDisabled = true;
 
+            if (options.Fast)
+            {
+                foreach (var position in positions)
+                {
+                    SendItemPosition(lv, process, remotePoint, position.Index, position.X, position.Y);
+                }
+
+                result.Moved = positions.Count;
+                result.SaveViewState = false;
+                return result;
+            }
+
             // Windows may push an icon to the next free slot when its target is
             // still occupied. Apply moves in dependency order; when targets
             // form a cycle, park one icon in a free staging slot first.

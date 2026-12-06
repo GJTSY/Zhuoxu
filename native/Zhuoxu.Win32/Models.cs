@@ -80,6 +80,7 @@ public sealed class ApplyOptionsDto
 {
     public bool SaveViewState { get; set; } = true;
     public bool DryRun { get; set; }
+    public bool Fast { get; set; }
 }
 
 public sealed class ApplyPositionsParams

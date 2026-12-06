@@ -110,7 +110,7 @@ interface SnapshotDto {
       { "index": 0, "x": 2573, "y": 2 },
       { "index": 1, "x": 2573, "y": 100 }
     ],
-    "options": { "saveViewState": true, "dryRun": false }
+    "options": { "saveViewState": true, "dryRun": false, "fast": false }
   }
 }
 ```
@@ -131,6 +131,7 @@ interface ApplyResultDto {
 行为：
 
 - `dryRun: true`：不移动，只返回 `warnings: ["dryRun：未移动图标"]`
+- `fast: true`：按给定顺序直接设置，不读取全量位置、不逐项校验、不保存视图状态；用于贪吃蛇每帧 2 个图标
 - 关闭 `WM_SETREDRAW` → 批量设置 → 恢复重绘
 - 16-bit 坐标用 `LVM_SETITEMPOSITION`
 - 超出 16-bit 用 `LVM_SETITEMPOSITION32` + 远程 POINT

@@ -7,6 +7,7 @@ import { LayoutStore } from './storage/LayoutStore'
 import { HistoryService } from './services/HistoryService'
 import { LayoutService } from './services/LayoutService'
 import { AutoSwitchService } from './services/AutoSwitchService'
+import { SnakeService } from './snake/SnakeService'
 
 export interface CreateCoreOptions {
   dataDir?: string
@@ -20,6 +21,7 @@ export interface AppCore {
   history: HistoryService
   service: LayoutService
   autoSwitch: AutoSwitchService
+  snake: SnakeService
   backend: DesktopBackend
 }
 
@@ -40,7 +42,8 @@ export async function createCore(options: CreateCoreOptions = {}): Promise<AppCo
   const backend = options.backend ?? new MockDesktopBackend()
   const service = new LayoutService(paths, backend, settings, layouts, history)
   const autoSwitch = new AutoSwitchService(backend, layouts, service, settings)
-  return { paths, settings, layouts, history, service, autoSwitch, backend }
+  const snake = new SnakeService(paths, backend)
+  return { paths, settings, layouts, history, service, autoSwitch, snake, backend }
 }
 
 export * from './paths'
@@ -51,5 +54,8 @@ export * from './services/AutoSwitchService'
 export * from './services/TopologyService'
 export * from './services/LayoutService'
 export * from './services/HistoryService'
+export * from './snake/SnakeGame'
+export * from './snake/SnakeService'
+export * from './snake/playfield'
 export * from './storage/LayoutStore'
 export * from './storage/SettingsStore'

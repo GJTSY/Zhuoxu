@@ -131,3 +131,43 @@ export const HistoryFileSchema = z.object({
   schemaVersion: z.literal(1),
   entry: HistoryEntrySchema
 })
+
+export const SnakePlayfieldSchema = z.object({
+  device: z.string(),
+  rect: RectSchema,
+  workArea: RectSchema,
+  originX: z.number(),
+  originY: z.number(),
+  spacing: z.object({ x: z.number(), y: z.number() }),
+  columns: z.number().int().min(1),
+  rows: z.number().int().min(1),
+  scale: z.number()
+})
+
+export const SnakeConfigSchema = z.object({
+  mode: z.enum(['classic', 'full']),
+  length: z.number().int().min(4).max(20),
+  speed: z.enum(['relaxed', 'normal', 'hard']),
+  displayDevice: z.string().optional()
+})
+
+export const SnakeSessionIconSchema = z.object({
+  index: z.number().int(),
+  name: z.string(),
+  screenX: z.number(),
+  screenY: z.number(),
+  monitor: z.string(),
+  localX: z.number(),
+  localY: z.number()
+})
+
+export const SnakeSessionFileSchema = z.object({
+  schemaVersion: z.literal(1),
+  id: z.string(),
+  startedAt: z.string(),
+  config: SnakeConfigSchema,
+  playfield: SnakePlayfieldSchema,
+  icons: z.array(SnakeSessionIconSchema),
+  snakeIcons: z.array(z.number().int()),
+  parkedIcons: z.array(z.number().int())
+})
