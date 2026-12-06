@@ -24,7 +24,7 @@ npm run build                 # typecheck + electron-vite build
 npm run build:cli             # 打包 CLI 到 resources/cli/index.cjs（本地产物）
 node scripts/install-local.mjs --target <安装目录>   # --dir 构建 + 镜像 + 可选启动
 node scripts/smoke-installed.mjs --target <安装目录> # 启动安装版 + CDP 校验
-npm run smoke:installer                              # 安装包静默安装/启动/卸载冒烟
+npm run smoke:installer                              # 安装包静默安装/启动/卸载冒烟（需无已安装版本）
 npm run smoke:api -- --target <安装目录>             # 安装版 REST API 冒烟
 npm run smoke:mcp                                    # 开发版 MCP 冒烟
 npm run smoke:mcp -- --shim <shim>                   # 安装版 CLI shim MCP 冒烟

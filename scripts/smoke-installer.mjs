@@ -52,6 +52,28 @@ async function isAppRunning() {
   })
 }
 
+function registryHasInstall(key) {
+  return new Promise((resolvePromise) => {
+    const child = spawn('reg', ['query', key, '/s', '/f', 'Zhuoxu', '/d'], {
+      stdio: 'ignore',
+      windowsHide: true
+    })
+    child.on('error', () => resolvePromise(false))
+    child.on('exit', (code) => resolvePromise(code === 0))
+  })
+}
+
+async function hasExistingInstall() {
+  for (const key of [
+    'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
+    'HKLM\\Software\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall'
+  ]) {
+    if (await registryHasInstall(key)) return true
+  }
+  return false
+}
+
 async function main() {
   const pkg = JSON.parse(await fs.readFile(join(root, 'package.json'), 'utf8'))
   const installer = resolve(
@@ -69,6 +91,12 @@ async function main() {
   }
   if (await isAppRunning()) {
     throw new Error('检测到 Zhuoxu.exe 正在运行；请先退出应用再运行安装包冒烟')
+  }
+  if (await hasExistingInstall()) {
+    throw new Error(
+      '检测到已安装的桌序。NSIS 会把同 appId 的安装视为升级并先卸载旧版本；' +
+        '请先卸载现有安装，或在干净的测试机上运行。'
+    )
   }
 
   await fs.rm(target, { recursive: true, force: true })

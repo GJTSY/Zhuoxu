@@ -218,11 +218,12 @@ npm run smoke:installer
 
 `smoke:installer` 会：
 
-1. 在临时目录静默安装 NSIS 安装包
-2. 校验 `Zhuoxu.exe`、helper、CLI、图标资源
-3. 启动安装版并跑 CDP 检查（后端、图标数、布局）
-4. 静默卸载
-5. 校验卸载后程序目录移除、`%APPDATA%\Zhuoxu\settings.json` 保留
+1. 检查没有正在运行的桌序、没有其他已安装版本（NSIS 会把同 appId 安装视为升级）
+2. 在临时目录静默安装 NSIS 安装包
+3. 校验 `Zhuoxu.exe`、helper、CLI、图标资源
+4. 启动安装版并跑 CDP 检查（后端、图标数、布局）
+5. 静默卸载
+6. 校验卸载后程序目录移除、`%APPDATA%\Zhuoxu\settings.json` 保留
 
 安装包检查：
 
