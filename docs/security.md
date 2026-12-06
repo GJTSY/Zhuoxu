@@ -45,7 +45,9 @@
 - 应用以当前用户运行
 - helper 只打开 `explorer.exe` 进程
 - 不注入 DLL、不修改系统服务、不创建计划任务
-- 自动启动（M3）使用当前用户登录项，可选关闭
+- 安装包按当前用户安装，不创建计划任务/系统服务
+- 卸载只删除程序目录和快捷方式，保留 `%APPDATA%\Zhuoxu`
+- 开机自启计划使用当前用户登录项，可选关闭（尚未实现）
 
 如果以管理员身份运行，可能无法正确访问当前用户的 Explorer 桌面；README 建议普通用户运行。
 
@@ -82,8 +84,9 @@
 
 - stdio，本地进程，不监听端口
 - 工具描述写清副作用
-- `delete` / `desktop_move` 要求 `confirm: true`
-- `apply` 建议先 `dryRun`
+- `delete` 要求 `confirm: true`
+- `apply` 建议先 `dryRun`，真正执行要求 `confirm: true`
+- `undo` 要求 `confirm: true`
 - 应用前自动保存撤销点
 - OpenCode 配置写入前备份，只修改 `mcp.servers.zhuoxu`
 - 使用指南技能不包含 token/密钥

@@ -1,7 +1,7 @@
 # 桌序实施计划
 
-状态：M0–M4 已完成；M5 打包与最终验收待完成。
-更新时间：2026-12-05。
+状态：M0–M5 打包已完成；真实双屏、Explorer/整机重启验收待完成。
+更新时间：2026-12-06。
 
 ## 1. 里程碑目标
 
@@ -62,6 +62,9 @@
 | REST API | `smoke-api.mjs` | health/401/status/layouts/openapi 全部通过 | M4 REST 可用 | 高 |
 | MCP | `smoke-mcp.mjs` + shim | 11 个工具，`zhuoxu_status` 返回 win32/157 | M4 MCP 可用 | 高 |
 | 设置持久化 | 单测 | 首次启动写入 `settings.json`，API token 稳定 | 修复 token 每次变化 | 高 |
+| NSIS/portable | `npm run dist` + `smoke:installer` | 安装/启动/卸载通过，开始菜单快捷方式，卸载保留用户数据 | M5 安装包可用 | 高 |
+| portable | CDP 9225 | 便携版启动，Win32 后端、147 图标、4 个布局 | 便携版可用 | 高 |
+| exe 资源 | `signExecutable: false` | 图标/版本信息已写入，代码签名跳过 | 安装包未签名但外观正常 | 高 |
 
 ## 4. 架构
 
@@ -245,15 +248,23 @@ HistoryService.latest()
 - OpenCode 使用指南技能自动安装（代码已准备，UI 未接入）
 - `zhuoxu_desktop_move` 高级工具（M6）
 
-### M5 — 打包与最终验收
+### M5 — 打包与最终验收（打包完成，真实验收待做）
 
-- electron-builder NSIS + portable
-- 构建 helper/CLI 到 resources
-- 安装版默认不创建桌面快捷方式
-- README、API/MCP 文档、故障排查
-- 打包后冒烟、CLI/MCP 冒烟
-- 真实双屏手工验收
-- 验收：安装/启动/抓取/应用/撤销/自动切换/接口全链路
+已完成：
+
+- electron-builder NSIS + portable：`Zhuoxu-0.1.0-x64.exe`、`Zhuoxu-0.1.0-portable.exe`
+- 当前用户安装、可选目录、开始菜单「桌序」、默认不创建桌面快捷方式
+- helper/CLI 打进 `resources`，安装后 Win32 后端可用
+- `signExecutable: false`：保留 exe 图标/版本资源编辑，跳过代码签名
+- `scripts/smoke-installer.mjs`：临时目录静默安装 → 启动/CDP → 卸载 → 校验用户数据保留
+- 安装版 REST API、MCP shim 冒烟通过
+- README 安装/卸载/冒烟说明
+
+待完成：
+
+- 真实双屏手工验收：仅第二屏 ↔ 扩展、Explorer 重启、整机重启
+- 最终全链路验收：安装/启动/抓取/应用/撤销/自动切换/接口
+- 可选：代码签名、自动更新、GitHub Release 说明
 
 ### M6 — 可选创意方向
 
@@ -305,8 +316,9 @@ typecheck
 
 ## 11. 下一步
 
-1. 完成 M2 的真实 apply/undo 手工验收（需用户确认）
-2. 实现 M3 自动切换、日志、启动恢复
-3. 实现 M4 REST/MCP/OpenCode 注册
-4. 打包 portable/NSIS，跑冒烟
-5. 更新 README/截图，推送源码（不含构建包）
+1. 真实 apply/undo 已由用户确认；补一次撤销实测
+2. 准备「扩展」和「仅第二屏」两个自动切换布局，做真实双屏验收
+3. Explorer 重启、整机重启后检查布局保持和启动修复
+4. 补开机自启（`app.setLoginItemSettings`）和撤销历史列表
+5. 可选：OpenCode 使用指南技能 UI、M6 图标画板/动画
+6. 更新 README/截图，按 github-safe-commit 推送源码（不含构建包）

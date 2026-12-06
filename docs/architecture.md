@@ -246,6 +246,22 @@ build → build:win32 → build:cli → electron-builder --dir
 
 `scripts/smoke-installed.mjs` 通过 CDP 启动安装版，检查窗口、后端、图标数、布局和截图。
 
+## 安装包
+
+```text
+npm run dist
+  → typecheck + electron-vite build
+  → build:win32 + build:cli
+  → electron-builder NSIS + portable
+  → release/Zhuoxu-<version>-x64.exe
+  → release/Zhuoxu-<version>-portable.exe
+```
+
+- NSIS：当前用户安装、可选目录、开始菜单快捷方式、默认无桌面快捷方式
+- `signExecutable: false`：保留 exe 图标/版本编辑，跳过代码签名
+- `smoke-installer.mjs`：临时目录静默安装 → CDP 启动检查 → 卸载 → 校验用户数据保留
+- 安装/卸载只动程序目录和快捷方式，不删除 `%APPDATA%\Zhuoxu`
+
 ## 失败路径
 
 | 失败 | 行为 |
@@ -261,6 +277,6 @@ build → build:win32 → build:cli → electron-builder --dir
 
 ## 后续扩展
 
-- M3：`AutoSwitchService`、`displayWatcher`、日志、启动恢复
-- M5：NSIS/portable、打包后冒烟、最终验收
+- M3：真实双屏、Explorer/整机重启验收
+- M5：最终全链路验收；可选代码签名/自动更新
 - M6：`desktop_move` / `desktop_arrange` / 图标动画

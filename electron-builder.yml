@@ -38,9 +38,8 @@ win:
         - x64
   icon: build/icon.ico
   artifactName: Zhuoxu-${version}-${arch}.${ext}
-  # Local `--dir` builds do not need winCodeSign. The installer stage can
-  # re-enable this if we want a custom exe icon/version resource.
-  signAndEditExecutable: false
+  # Keep icon/version resource editing, but skip code signing: no certificate.
+  signExecutable: false
 
 nsis:
   oneClick: false

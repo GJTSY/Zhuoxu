@@ -39,6 +39,7 @@
     "mcp": "tsx src/cli/index.ts mcp",
     "install:local": "node scripts/install-local.mjs",
     "smoke:installed": "node scripts/smoke-installed.mjs",
+    "smoke:installer": "node scripts/smoke-installer.mjs",
     "smoke:api": "node scripts/smoke-api.mjs",
     "smoke:mcp": "node scripts/smoke-mcp.mjs",
     "dist": "npm run build && npm run build:win32 && npm run build:cli && electron-builder",

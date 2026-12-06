@@ -24,10 +24,11 @@ npm run build                 # typecheck + electron-vite build
 npm run build:cli             # 打包 CLI 到 resources/cli/index.cjs（本地产物）
 node scripts/install-local.mjs --target <安装目录>   # --dir 构建 + 镜像 + 可选启动
 node scripts/smoke-installed.mjs --target <安装目录> # 启动安装版 + CDP 校验
+npm run smoke:installer                              # 安装包静默安装/启动/卸载冒烟
 npm run smoke:api -- --target <安装目录>             # 安装版 REST API 冒烟
 npm run smoke:mcp                                    # 开发版 MCP 冒烟
 npm run smoke:mcp -- --shim <shim>                   # 安装版 CLI shim MCP 冒烟
-npm run dist                  # 本地安装包/便携版，输出 release/，不进 Git
+npm run dist                  # NSIS + portable，输出 release/，不进 Git
 ```
 
 ## 分层规则
@@ -92,7 +93,8 @@ core → shared + Node 内置
    开发/测试时只用 `getState`、`capture`、`dry-run`；真实 apply 必须由用户点击确认。
 6. **本地 `--dir` 打包不要重新下载 Electron/winCodeSign。**
    `electron-builder.yml` 使用 `electronDist: node_modules/electron/dist`，
-   本地构建设置 `win.signAndEditExecutable: false`。安装包阶段再恢复图标/签名。
+   并设置 `win.signExecutable: false`：保留 exe 图标/版本资源编辑，跳过代码签名。
+   当前安装包未签名，SmartScreen 提示是预期行为。
 7. **自动切换默认关闭。**
    `AutoSwitchService` 只匹配拓扑 hash 完全相同且布局 `autoSwitch=true` 的布局；
    `DisplayWatcher` 去抖并等待 Explorer 稳定；托盘可暂停；启动修复使用 `force`。

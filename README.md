@@ -8,7 +8,7 @@
 
 ## 项目状态
 
-当前是可运行的 **M0–M4 核心版本，M5 打包待完成**：
+当前是 **M0–M5 核心版本，安装包已生成；真实双屏验收待完成**：
 
 - ✅ Electron + React + TypeScript + Tailwind 桌面壳
 - ✅ C# .NET 8 Win32 helper，已能读取真实桌面：157 个图标、双屏、物理坐标
@@ -16,11 +16,12 @@
 - ✅ Win32 后端与 mock 后端可切换
 - ✅ 命令行：`status` / `list` / `capture` / `apply` / `undo` / `legacy-import`
 - ✅ 本地安装版脚本：`install-local` + `smoke-installed`
+- ✅ NSIS 安装包 + portable 便携版，安装/卸载冒烟通过
 - ✅ 自动切换核心：screen 事件、拓扑 hash 匹配、托盘暂停、启动修复（默认关闭）
 - ✅ REST API：127.0.0.1 + Bearer token + OpenAPI
 - ✅ MCP：`zhuoxu_*` 工具，OpenCode 一键安装
 - ✅ 本地 REST/MCP 冒烟通过
-- 🚧 真实双屏自动切换验收、NSIS 安装包仍在路线图中
+- 🚧 真实双屏自动切换、Explorer 重启、整机重启验收仍在进行
 
 > 桌序只读取桌面图标的**显示名称和屏幕坐标**，不读取任何桌面文件内容，不上传数据。
 
@@ -127,13 +128,34 @@ node scripts/smoke-installed.mjs --target <安装目录>
 - 校验 `Zhuoxu.exe`、helper、CLI、图标资源
 - 可选启动安装版
 
-本地 `--dir` 构建复用 `node_modules/electron/dist`，并关闭 exe 签名/图标编辑，避免下载 winCodeSign。
+本地 `--dir` 构建复用 `node_modules/electron/dist`，并关闭代码签名，但保留图标和版本信息编辑。
 
-### 本地打包（不上传构建包）
+### Windows 安装包（M5）
 
 ```powershell
 npm run dist
 ```
+
+生成：
+
+- `release/Zhuoxu-0.1.0-x64.exe`：NSIS 安装包（当前用户安装，可选目录）
+- `release/Zhuoxu-0.1.0-portable.exe`：便携版
+
+安装包行为：
+
+- 不要求管理员权限
+- 开始菜单创建「桌序」，默认不创建桌面快捷方式
+- 程序安装到用户选择的目录，数据仍在 `%APPDATA%\Zhuoxu`
+- 卸载不删除用户布局、历史、备份和设置
+- 未签名，SmartScreen 可能提示
+
+安装/卸载冒烟：
+
+```powershell
+npm run smoke:installer
+```
+
+脚本会在临时目录静默安装、启动并跑 CDP 检查，然后卸载并确认用户数据仍在。运行前需要先退出正在运行的桌序。
 
 构建产物在 `release/`，已加入 `.gitignore`；仓库只包含源码。
 
@@ -215,6 +237,7 @@ npm run cli -- legacy-import
 - **CLI**：`npm run cli -- --help`，真实 apply/undo 需要 `--yes`
 - **冒烟**：
   ```powershell
+  npm run smoke:installer
   npm run smoke:installed -- --target <安装目录>
   npm run smoke:api -- --target <安装目录>
   npm run smoke:mcp
@@ -225,9 +248,8 @@ npm run cli -- legacy-import
 - 仅支持 Windows 10/11 x64
 - 图标通过显示名称匹配；如果图标被重命名，应用时会被报告为缺失
 - 桌面“自动排列图标”开启时，Windows 可能覆盖手动位置
-- 安装包和 helper 未签名，SmartScreen 可能提示
 - 真实双屏自动切换、Explorer 重启、整机重启验收仍待完成
-- NSIS 安装包尚未生成；当前使用本地便携安装目录
+- 安装包和 helper 未签名，SmartScreen 可能提示；暂无自动更新
 - 构建产物（`release/`、`resources/win32/*.exe`、`resources/cli/*.cjs`）不进入 Git
 
 ## 开发文档

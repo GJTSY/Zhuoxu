@@ -29,8 +29,15 @@
 - MCP 冒烟通过：
   - `initialize` 返回 `zhuoxu`
   - 11 个 `zhuoxu_*` 工具
-  - `zhuoxu_status` 返回 `backend: win32`、`iconCount: 157`
+  - `zhuoxu_status` 返回 `backend: win32`、`iconCount > 0`
   - 安装版 CLI shim 也能完成同样握手
+- NSIS 安装包冒烟通过：
+  - 静默安装到临时目录
+  - 开始菜单快捷方式创建，无桌面快捷方式
+  - 安装版启动，`backend: win32`
+  - 静默卸载，程序目录移除
+  - `%APPDATA%\Zhuoxu\settings.json` 保留
+- portable 便携版冒烟通过：CDP 可访问，`backend: win32`、布局可读
 
 ## 静态检查
 
@@ -75,7 +82,7 @@ node scripts/smoke-installed.mjs --target <安装目录>
 - 截图保存成功
 
 > 本地 `--dir` 构建使用 `electronDist: node_modules/electron/dist`，
-> 并关闭 `signAndEditExecutable`，避免重复下载 Electron/winCodeSign。
+> 并设置 `signExecutable: false`：保留 exe 图标/版本编辑，跳过代码签名。
 
 ## REST API 冒烟
 
@@ -202,22 +209,37 @@ node resources\cli\index.cjs status --json
 | 并发 apply | `BUSY` |
 | 图标改名/删除 | `missing`，不移动/不删除其它文件 |
 
-## 打包后冒烟（M5）
+## 安装包冒烟（M5）
 
 ```powershell
 npm run dist
+npm run smoke:installer
 ```
 
-检查：
+`smoke:installer` 会：
 
-- 安装版/便携版能启动
-- 托盘图标正常
+1. 在临时目录静默安装 NSIS 安装包
+2. 校验 `Zhuoxu.exe`、helper、CLI、图标资源
+3. 启动安装版并跑 CDP 检查（后端、图标数、布局）
+4. 静默卸载
+5. 校验卸载后程序目录移除、`%APPDATA%\Zhuoxu\settings.json` 保留
+
+安装包检查：
+
+- 当前用户安装，不要求管理员权限
+- 开始菜单「桌序」，默认不创建桌面快捷方式
 - `resources/win32/Zhuoxu.Win32.exe` 被打包
 - `resources/cli/index.cjs` 被打包
-- CLI shim 可运行
-- MCP 配置可被 OpenCode 加载
-- 安装包不包含 `.writ`/`.opencode`/源码 map
+- exe 有图标和版本信息，未签名
 - `release/` 没有进入 Git
+
+便携版：
+
+```powershell
+.\release\Zhuoxu-0.1.0-portable.exe --remote-debugging-port=9225
+```
+
+通过标准：CDP 页面可访问，`window.zhuoxu.getStatus()` 返回 `backend: win32`、`items > 0`。
 
 ## 手工 UX 验收
 
