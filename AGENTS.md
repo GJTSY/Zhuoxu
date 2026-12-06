@@ -134,6 +134,36 @@ core → shared + Node 内置
 - 透明覆盖层画食物/蛇头/身体标记；HUD 接收键盘，失焦暂停
 - 150% 缩放屏的图标网格是 75×98 × 1.5 ≈ 113×147，不能直接用全局 spacing
 
+## Windows / Electron 经验
+
+- **透明覆盖层不是设了 `transparent` 就透明。**
+  `:root`/`html`/`body`/`#root` 必须显式 `background: transparent !important`；
+  暗色主题的 `:root` 背景会让覆盖层变成不透明黑板。
+  用系统截屏验证真实合成，不要只信 CDP `Page.captureScreenshot`。
+- **主窗口最小化会让 HUD 失焦。**
+  先 `mainWindow.minimize()`，再创建/聚焦 HUD；HUD `did-finish-load` 后 focus，
+  并保留约 1s 的失焦宽限期，之后仍无焦点则暂停游戏。
+- **DIP 与物理像素必须分开算。**
+  Electron `display.bounds` / BrowserWindow 是 DIP；helper 输出物理像素。
+  用 `display.scaleFactor` 换算覆盖层位置；150% 屏图标网格/原点会缩放，
+  不能直接用全局 75×98。
+- **NSIS 同 appId 安装 = 升级。**
+  `smoke:installer` 在已有安装的机器上运行会先卸载旧版本；脚本已检查
+  HKCU/HKLM 卸载项，检测到已安装就直接拒绝。不要在用户正在使用的安装目录上测试。
+- **`signExecutable: false` 和 `signAndEditExecutable: false` 不同。**
+  前者保留 exe 图标/版本资源编辑，只跳过签名；后者连图标/版本一起跳过。
+  本地 `electronDist` + NSIS 缓存可避免重复下载。
+- **PowerShell 5.1 读取无 BOM 的 UTF-8 中文脚本会按 ANSI 解释。**
+  自动化脚本用 UTF-8 BOM 或纯 ASCII/码点；桌面路径可能重定向到 `D:\桌面`，
+  用 `[Environment]::GetFolderPath('Desktop')`，不要硬编码 `%USERPROFILE%\Desktop`。
+- **CDP `/json` 多窗口时按 URL query 选目标页。**
+  覆盖层/HUD 打开后会有多个 page；不要取第一个。打包冒烟前先确认没有已运行实例。
+- **开机自启要写 `name` 和 `--hidden`。**
+  `app.setLoginItemSettings({ openAtLogin, name: 'Zhuoxu', path, args: ['--hidden'] })`
+  只在 `app.isPackaged` 时执行；验证 HKCU Run 值并在关闭时确认移除。
+
+通用做法见 `electron-app-framework/references/windows-overlay-realtime.md`。
+
 ## 接口约定
 
 - 统一响应：`{ ok: true, data }` 或 `{ ok: false, error: { code, message, hint? } }`
